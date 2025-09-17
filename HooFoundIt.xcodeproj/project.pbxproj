@@ -1,0 +1,576 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		20CD16972E7B33E000CDC7F0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 20CD16782E7B33DC00CDC7F0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 20CD167F2E7B33DC00CDC7F0;
+			remoteInfo = HooFoundIt;
+		};
+		20CD16A12E7B33E000CDC7F0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 20CD16782E7B33DC00CDC7F0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 20CD167F2E7B33DC00CDC7F0;
+			remoteInfo = HooFoundIt;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		20CD16802E7B33DC00CDC7F0 /* HooFoundIt.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HooFoundIt.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		20CD16962E7B33E000CDC7F0 /* HooFoundItTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HooFoundItTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		20CD16A02E7B33E000CDC7F0 /* HooFoundItUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HooFoundItUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		20CD16A82E7B33E000CDC7F0 /* Exceptions for "HooFoundIt" folder in "HooFoundIt" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 20CD167F2E7B33DC00CDC7F0 /* HooFoundIt */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		20CD16822E7B33DC00CDC7F0 /* HooFoundIt */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				20CD16A82E7B33E000CDC7F0 /* Exceptions for "HooFoundIt" folder in "HooFoundIt" target */,
+			);
+			path = HooFoundIt;
+			sourceTree = "<group>";
+		};
+		20CD16992E7B33E000CDC7F0 /* HooFoundItTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HooFoundItTests;
+			sourceTree = "<group>";
+		};
+		20CD16A32E7B33E000CDC7F0 /* HooFoundItUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HooFoundItUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		20CD167D2E7B33DC00CDC7F0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		20CD16932E7B33E000CDC7F0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		20CD169D2E7B33E000CDC7F0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		20CD16772E7B33DC00CDC7F0 = {
+			isa = PBXGroup;
+			children = (
+				20CD16822E7B33DC00CDC7F0 /* HooFoundIt */,
+				20CD16992E7B33E000CDC7F0 /* HooFoundItTests */,
+				20CD16A32E7B33E000CDC7F0 /* HooFoundItUITests */,
+				20CD16812E7B33DC00CDC7F0 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		20CD16812E7B33DC00CDC7F0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				20CD16802E7B33DC00CDC7F0 /* HooFoundIt.app */,
+				20CD16962E7B33E000CDC7F0 /* HooFoundItTests.xctest */,
+				20CD16A02E7B33E000CDC7F0 /* HooFoundItUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		20CD167F2E7B33DC00CDC7F0 /* HooFoundIt */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 20CD16A92E7B33E000CDC7F0 /* Build configuration list for PBXNativeTarget "HooFoundIt" */;
+			buildPhases = (
+				20CD167C2E7B33DC00CDC7F0 /* Sources */,
+				20CD167D2E7B33DC00CDC7F0 /* Frameworks */,
+				20CD167E2E7B33DC00CDC7F0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				20CD16822E7B33DC00CDC7F0 /* HooFoundIt */,
+			);
+			name = HooFoundIt;
+			packageProductDependencies = (
+			);
+			productName = HooFoundIt;
+			productReference = 20CD16802E7B33DC00CDC7F0 /* HooFoundIt.app */;
+			productType = "com.apple.product-type.application";
+		};
+		20CD16952E7B33E000CDC7F0 /* HooFoundItTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 20CD16AE2E7B33E000CDC7F0 /* Build configuration list for PBXNativeTarget "HooFoundItTests" */;
+			buildPhases = (
+				20CD16922E7B33E000CDC7F0 /* Sources */,
+				20CD16932E7B33E000CDC7F0 /* Frameworks */,
+				20CD16942E7B33E000CDC7F0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				20CD16982E7B33E000CDC7F0 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				20CD16992E7B33E000CDC7F0 /* HooFoundItTests */,
+			);
+			name = HooFoundItTests;
+			packageProductDependencies = (
+			);
+			productName = HooFoundItTests;
+			productReference = 20CD16962E7B33E000CDC7F0 /* HooFoundItTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		20CD169F2E7B33E000CDC7F0 /* HooFoundItUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 20CD16B12E7B33E000CDC7F0 /* Build configuration list for PBXNativeTarget "HooFoundItUITests" */;
+			buildPhases = (
+				20CD169C2E7B33E000CDC7F0 /* Sources */,
+				20CD169D2E7B33E000CDC7F0 /* Frameworks */,
+				20CD169E2E7B33E000CDC7F0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				20CD16A22E7B33E000CDC7F0 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				20CD16A32E7B33E000CDC7F0 /* HooFoundItUITests */,
+			);
+			name = HooFoundItUITests;
+			packageProductDependencies = (
+			);
+			productName = HooFoundItUITests;
+			productReference = 20CD16A02E7B33E000CDC7F0 /* HooFoundItUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		20CD16782E7B33DC00CDC7F0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1640;
+				LastUpgradeCheck = 1640;
+				TargetAttributes = {
+					20CD167F2E7B33DC00CDC7F0 = {
+						CreatedOnToolsVersion = 16.4;
+					};
+					20CD16952E7B33E000CDC7F0 = {
+						CreatedOnToolsVersion = 16.4;
+						TestTargetID = 20CD167F2E7B33DC00CDC7F0;
+					};
+					20CD169F2E7B33E000CDC7F0 = {
+						CreatedOnToolsVersion = 16.4;
+						TestTargetID = 20CD167F2E7B33DC00CDC7F0;
+					};
+				};
+			};
+			buildConfigurationList = 20CD167B2E7B33DC00CDC7F0 /* Build configuration list for PBXProject "HooFoundIt" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 20CD16772E7B33DC00CDC7F0;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 20CD16812E7B33DC00CDC7F0 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				20CD167F2E7B33DC00CDC7F0 /* HooFoundIt */,
+				20CD16952E7B33E000CDC7F0 /* HooFoundItTests */,
+				20CD169F2E7B33E000CDC7F0 /* HooFoundItUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		20CD167E2E7B33DC00CDC7F0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		20CD16942E7B33E000CDC7F0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		20CD169E2E7B33E000CDC7F0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		20CD167C2E7B33DC00CDC7F0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		20CD16922E7B33E000CDC7F0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		20CD169C2E7B33E000CDC7F0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		20CD16982E7B33E000CDC7F0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 20CD167F2E7B33DC00CDC7F0 /* HooFoundIt */;
+			targetProxy = 20CD16972E7B33E000CDC7F0 /* PBXContainerItemProxy */;
+		};
+		20CD16A22E7B33E000CDC7F0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 20CD167F2E7B33DC00CDC7F0 /* HooFoundIt */;
+			targetProxy = 20CD16A12E7B33E000CDC7F0 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		20CD16AA2E7B33E000CDC7F0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6F95446J36;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HooFoundIt/Info.plist;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIMainStoryboardFile = Main;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Shawn-Malik.HooFoundIt";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		20CD16AB2E7B33E000CDC7F0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6F95446J36;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HooFoundIt/Info.plist;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIMainStoryboardFile = Main;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Shawn-Malik.HooFoundIt";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		20CD16AC2E7B33E000CDC7F0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 6F95446J36;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		20CD16AD2E7B33E000CDC7F0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 6F95446J36;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		20CD16AF2E7B33E000CDC7F0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6F95446J36;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Shawn-Malik.HooFoundItTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HooFoundIt.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HooFoundIt";
+			};
+			name = Debug;
+		};
+		20CD16B02E7B33E000CDC7F0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6F95446J36;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Shawn-Malik.HooFoundItTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HooFoundIt.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HooFoundIt";
+			};
+			name = Release;
+		};
+		20CD16B22E7B33E000CDC7F0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6F95446J36;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Shawn-Malik.HooFoundItUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = HooFoundIt;
+			};
+			name = Debug;
+		};
+		20CD16B32E7B33E000CDC7F0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6F95446J36;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Shawn-Malik.HooFoundItUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = HooFoundIt;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		20CD167B2E7B33DC00CDC7F0 /* Build configuration list for PBXProject "HooFoundIt" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				20CD16AC2E7B33E000CDC7F0 /* Debug */,
+				20CD16AD2E7B33E000CDC7F0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		20CD16A92E7B33E000CDC7F0 /* Build configuration list for PBXNativeTarget "HooFoundIt" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				20CD16AA2E7B33E000CDC7F0 /* Debug */,
+				20CD16AB2E7B33E000CDC7F0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		20CD16AE2E7B33E000CDC7F0 /* Build configuration list for PBXNativeTarget "HooFoundItTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				20CD16AF2E7B33E000CDC7F0 /* Debug */,
+				20CD16B02E7B33E000CDC7F0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		20CD16B12E7B33E000CDC7F0 /* Build configuration list for PBXNativeTarget "HooFoundItUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				20CD16B22E7B33E000CDC7F0 /* Debug */,
+				20CD16B32E7B33E000CDC7F0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 20CD16782E7B33DC00CDC7F0 /* Project object */;
+}
