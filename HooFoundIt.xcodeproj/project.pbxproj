@@ -30,7 +30,6 @@
 		2C8EE2A22E91DAE6002B1CB8 /* FirebaseRemoteConfig in Frameworks */ = {isa = PBXBuildFile; productRef = 2C8EE2A12E91DAE6002B1CB8 /* FirebaseRemoteConfig */; };
 		2C8EE2A42E91DAE6002B1CB8 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 2C8EE2A32E91DAE6002B1CB8 /* FirebaseStorage */; };
 		2C8EE2A62E91DAE6002B1CB8 /* FirebaseStorageCombine-Community in Frameworks */ = {isa = PBXBuildFile; productRef = 2C8EE2A52E91DAE6002B1CB8 /* FirebaseStorageCombine-Community */; };
-		2C8EE2A92E91E948002B1CB8 /* .gitignore in Sources */ = {isa = PBXBuildFile; fileRef = 2C8EE2A82E91E941002B1CB8 /* .gitignore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,7 +53,6 @@
 		20CD16802E7B33DC00CDC7F0 /* HooFoundIt.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HooFoundIt.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20CD16962E7B33E000CDC7F0 /* HooFoundItTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HooFoundItTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		20CD16A02E7B33E000CDC7F0 /* HooFoundItUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HooFoundItUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		2C8EE2A82E91E941002B1CB8 /* .gitignore */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = .gitignore; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -155,7 +153,6 @@
 		20CD16772E7B33DC00CDC7F0 = {
 			isa = PBXGroup;
 			children = (
-				2C8EE2A82E91E941002B1CB8 /* .gitignore */,
 				20CD16822E7B33DC00CDC7F0 /* HooFoundIt */,
 				20CD16992E7B33E000CDC7F0 /* HooFoundItTests */,
 				20CD16A32E7B33E000CDC7F0 /* HooFoundItUITests */,
@@ -343,7 +340,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				2C8EE2A92E91E948002B1CB8 /* .gitignore in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
