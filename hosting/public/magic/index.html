@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Opening HooFoundIt…</title>
+    <style> body{font-family:system-ui,-apple-system; padding:24px} #fallback{display:none} </style>
+  </head>
+  <body>
+    <h3>Opening HooFoundIt…</h3>
+    <p>If nothing happens, tap “Open App” below.</p>
+    <p><a id="open" href="#">Open App</a></p>
+
+    <script>
+      (function() {
+        // The full Firebase magic link (with oobCode, apiKey, etc.)
+        var original = window.location.href;
+        // Pass it into the app via custom scheme
+        var deep = "hoofoundit://magic?link=" + encodeURIComponent(original);
+
+        // Try to open the app immediately
+        document.getElementById('open').setAttribute('href', deep);
+        window.location.replace(deep);
+
+        // Show fallback after a short delay
+        setTimeout(function () {
+          document.getElementById('fallback').style.display = 'block';
+          document.getElementById('copy').value = original;
+        }, 800);
+      })();
+    </script>
+  </body>
+</html>

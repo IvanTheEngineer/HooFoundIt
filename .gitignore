@@ -1,0 +1,34 @@
+//
+//  .gitignore
+//  HooFoundIt
+//
+//  Created by Ivan ‎Kisselev on 10/4/25.
+//
+
+# macOS
+.DS_Store
+
+# Xcode user state (per-developer)
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+**/*.xcuserdatad/
+**/*.xcuserstate
+
+# Builds / Derived
+DerivedData/
+build/
+Products/
+
+# SwiftPM working dir (keep Package.resolved elsewhere)
+.swiftpm/
+
+# If you ever add CocoaPods or Carthage
+Pods/
+Carthage/Build/
+
+# Firebase CLI local cache / Node stuff
+.firebase/
+node_modules/
+
+# Logs
+*.log

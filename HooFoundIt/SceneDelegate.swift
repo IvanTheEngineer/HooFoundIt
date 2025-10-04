@@ -6,47 +6,83 @@
 //
 
 import UIKit
+import FirebaseAuth
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
-
     var window: UIWindow?
 
-
-    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        // Use this method to optionally configure and attach the UIWindow `window` to the provided UIWindowScene `scene`.
-        // If using a storyboard, the `window` property will automatically be initialized and attached to the scene.
-        // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
-        guard let _ = (scene as? UIWindowScene) else { return }
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        guard let url = URLContexts.first?.url else { return }
+        handleIncoming(url: url)
     }
 
-    func sceneDidDisconnect(_ scene: UIScene) {
-        // Called as the scene is being released by the system.
-        // This occurs shortly after the scene enters the background, or when its session is discarded.
-        // Release any resources associated with this scene that can be re-created the next time the scene connects.
-        // The scene may re-connect later, as its session was not necessarily discarded (see `application:didDiscardSceneSessions` instead).
+    // Optional: keep this if you later switch to Universal Links
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        if let url = userActivity.webpageURL { handleIncoming(url: url) }
     }
 
-    func sceneDidBecomeActive(_ scene: UIScene) {
-        // Called when the scene has moved from an inactive state to an active state.
-        // Use this method to restart any tasks that were paused (or not yet started) when the scene was inactive.
+    private func handleIncoming(url: URL) {
+        // If it's our custom scheme, extract the original HTTPS magic link from ?link=
+        if url.scheme == "hoofoundit" {
+            if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+               let link = components.queryItems?.first(where: { $0.name == "link" })?.value {
+                completeSignIn(with: link)
+                return
+            }
+        }
+
+        // If someday you enable Universal Links, this also works:
+        completeSignIn(with: url.absoluteString)
     }
 
-    func sceneWillResignActive(_ scene: UIScene) {
-        // Called when the scene will move from an active state to an inactive state.
-        // This may occur due to temporary interruptions (ex. an incoming phone call).
+    private func completeSignIn(with link: String) {
+        guard Auth.auth().isSignIn(withEmailLink: link) else { return }
+
+        let cachedEmail = UserDefaults.standard.string(forKey: "EmailForSignIn") ?? ""
+        let emailToUse = cachedEmail.isEmpty ? promptForEmailSync() : cachedEmail
+
+        Auth.auth().signIn(withEmail: emailToUse, link: link) { [weak self] result, error in
+            if let error = error { self?.presentAlert(title: "Sign-in failed", message: error.localizedDescription); return }
+            if !cachedEmail.isEmpty { UserDefaults.standard.removeObject(forKey: "EmailForSignIn") }
+            self?.presentAlert(title: "Signed in", message: "Welcome \(result?.user.email ?? emailToUse)!")
+        }
     }
 
-    func sceneWillEnterForeground(_ scene: UIScene) {
-        // Called as the scene transitions from the background to the foreground.
-        // Use this method to undo the changes made on entering the background.
+    // Simple blocking prompt; replace with a nicer flow if you prefer
+    private func promptForEmailSync() -> String {
+        var email = ""
+        let sema = DispatchSemaphore(value: 0)
+        DispatchQueue.main.async {
+            let alert = UIAlertController(title: "Confirm Email",
+                                          message: "Enter the email used for the magic link.",
+                                          preferredStyle: .alert)
+            alert.addTextField { tf in
+                tf.keyboardType = .emailAddress
+                tf.autocapitalizationType = .none
+            }
+            alert.addAction(UIAlertAction(title: "Continue", style: .default, handler: { _ in
+                email = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                sema.signal()
+            }))
+            self.topVC()?.present(alert, animated: true)
+        }
+        sema.wait()
+        return email
     }
 
-    func sceneDidEnterBackground(_ scene: UIScene) {
-        // Called as the scene transitions from the foreground to the background.
-        // Use this method to save data, release shared resources, and store enough scene-specific state information
-        // to restore the scene back to its current state.
+    private func presentAlert(title: String, message: String) {
+        DispatchQueue.main.async {
+            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            self.topVC()?.present(alert, animated: true)
+        }
     }
 
-
+    private func topVC(base: UIViewController? = nil) -> UIViewController? {
+        let baseVC = base ?? window?.rootViewController
+        if let nav = baseVC as? UINavigationController { return topVC(base: nav.visibleViewController) }
+        if let tab = baseVC as? UITabBarController { return topVC(base: tab.selectedViewController) }
+        if let presented = baseVC?.presentedViewController { return topVC(base: presented) }
+        return baseVC
+    }
 }
-
