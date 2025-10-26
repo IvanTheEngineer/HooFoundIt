@@ -2,13 +2,16 @@
 //  PostItemViewController.swift
 //  HooFoundIt
 //
-//  Created by Ivan Kisselev on 12/19/24.
 //
 
 import UIKit
 
 final class PostItemViewController: UIViewController {
 
+    // MARK: - Public delegate
+    weak var delegate: PostItemViewControllerDelegate?
+
+    // MARK: - UI
     private let scrollView = UIScrollView()
     private let contentView = UIView()
 
@@ -40,7 +43,7 @@ final class PostItemViewController: UIViewController {
         NotificationCenter.default.removeObserver(self)
     }
 
-    // MARK: - UI
+    // MARK: - UI Setup
 
     private func setupUI() {
         view.backgroundColor = .systemBackground
@@ -84,7 +87,7 @@ final class PostItemViewController: UIViewController {
         setupTextField(locationTextField, placeholder: "e.g., Alderman Library")
         setupTextField(contactTextField, placeholder: "Email or phone number")
 
-        // Description
+        // Description box
         descriptionTextView.font = .systemFont(ofSize: 16)
         descriptionTextView.layer.borderColor = UIColor.systemGray4.cgColor
         descriptionTextView.layer.borderWidth = 1
@@ -190,7 +193,7 @@ final class PostItemViewController: UIViewController {
         contentView.addSubview(textField)
     }
 
-    // MARK: - Keyboard handling (no deprecation warnings)
+    // MARK: - Keyboard handling
 
     private func setupKeyboardObservers() {
         NotificationCenter.default.addObserver(
@@ -215,11 +218,8 @@ final class PostItemViewController: UIViewController {
             let curveRaw = (userInfo[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt)
         else { return }
 
-        // Convert to our view’s coordinate space
         let kbFrame = view.convert(endFrame, from: nil)
-        // How much the keyboard overlaps our view
         let overlap = max(0, view.bounds.maxY - kbFrame.origin.y)
-        // Respect safe area so we don’t double inset
         let bottomInset = max(0, overlap - view.safeAreaInsets.bottom)
 
         UIView.animate(withDuration: duration,
@@ -260,7 +260,22 @@ final class PostItemViewController: UIViewController {
             return
         }
 
-        // TODO: Save to backend (Firestore, etc.)
+        // Build a LostItem to hand back to the map
+        let df = DateFormatter()
+        df.dateFormat = "yyyy-MM-dd"
+        let todayString = df.string(from: Date())
+
+        let newItem = LostItem(
+            title: title,
+            description: description,
+            location: location,
+            date: todayString
+        )
+
+        // Tell whoever presented us (typically LostItemsViewController)
+        delegate?.postItemViewController(self, didPostItem: newItem)
+
+        // TODO: Save to backend (Firestore, etc.) later
         showAlert(title: "Success", message: "Your lost item has been posted!") { [weak self] in
             self?.dismiss(animated: true)
         }
@@ -280,4 +295,3 @@ final class PostItemViewController: UIViewController {
         present(ac, animated: true)
     }
 }
-

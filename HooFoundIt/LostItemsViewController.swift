@@ -3,8 +3,8 @@
 //  HooFoundIt
 //
 //  Shows a Google Map with pins for lost items.
-//  Uses dummy items that are geocoded by their location name.
-//  Switch to Firestore later by enabling the commented listener block.
+//  Uses dummy items + allows posting a new item from this screen.
+//  Later you can swap dummy data for Firestore.
 //
 
 import UIKit
@@ -12,32 +12,55 @@ import GoogleMaps
 import CoreLocation
 // import FirebaseFirestore   // <-- uncomment when switching to Firestore
 
-// MARK: - Model (kept simple to match your current dummy data)
-struct LostItem {
-    let title: String
-    let description: String
-    let location: String   // e.g., "Alderman Library"
-    let date: String       // e.g., "2024-12-18"
-}
-
 final class LostItemsViewController: UIViewController {
 
-    // MARK: - Dummy data (your original list)
+    // MARK: - Data
+    // Existing dummy data from your original list
     private let dummyItems = [
-        LostItem(title: "iPhone 15 Pro", description: "Lost near Alderman Library. Black case with UVA sticker.", location: "Alderman Library", date: "2024-12-18"),
-        LostItem(title: "MacBook Air", description: "Silver MacBook Air with stickers on the back. Last seen in Clemons.", location: "Clemons Library", date: "2024-12-17"),
-        LostItem(title: "AirPods Pro", description: "White AirPods Pro in black case. Lost during basketball game.", location: "Mem Gym", date: "2024-12-16"),
-        LostItem(title: "UVA Hoodie", description: "Navy blue UVA hoodie with orange lettering. Size L.", location: "Newcomb Hall", date: "2024-12-15"),
-        LostItem(title: "Water Bottle", description: "Hydro Flask water bottle, navy blue with UVA logo.", location: "Clark Hall", date: "2024-12-14"),
-        LostItem(title: "Textbook", description: "Calculus textbook by Stewart. 8th edition.", location: "Chemistry Building", date: "2024-12-13"),
-        LostItem(title: "Keys", description: "Keychain with UVA lanyard and 3 keys. Car key fob included.", location: "Rice Hall", date: "2024-12-12"),
-        LostItem(title: "Wallet", description: "Brown leather wallet with student ID and credit cards.", location: "Scott Stadium", date: "2024-12-11")
+        LostItem(title: "iPhone 15 Pro",
+                 description: "Lost near Alderman Library. Black case with UVA sticker.",
+                 location: "Alderman Library",
+                 date: "2024-12-18"),
+        LostItem(title: "MacBook Air",
+                 description: "Silver MacBook Air with stickers on the back. Last seen in Clemons.",
+                 location: "Clemons Library",
+                 date: "2024-12-17"),
+        LostItem(title: "AirPods Pro",
+                 description: "White AirPods Pro in black case. Lost during basketball game.",
+                 location: "Mem Gym",
+                 date: "2024-12-16"),
+        LostItem(title: "UVA Hoodie",
+                 description: "Navy blue UVA hoodie with orange lettering. Size L.",
+                 location: "Newcomb Hall",
+                 date: "2024-12-15"),
+        LostItem(title: "Water Bottle",
+                 description: "Hydro Flask water bottle, navy blue with UVA logo.",
+                 location: "Clark Hall",
+                 date: "2024-12-14"),
+        LostItem(title: "Textbook",
+                 description: "Calculus textbook by Stewart. 8th edition.",
+                 location: "Chemistry Building",
+                 date: "2024-12-13"),
+        LostItem(title: "Keys",
+                 description: "Keychain with UVA lanyard and 3 keys. Car key fob included.",
+                 location: "Rice Hall",
+                 date: "2024-12-12"),
+        LostItem(title: "Wallet",
+                 description: "Brown leather wallet with student ID and credit cards.",
+                 location: "Scott Stadium",
+                 date: "2024-12-11")
     ]
+
+    // Items the user posts while this VC is alive (session-local for now)
+    private var postedItems: [LostItem] = []
 
     // MARK: - Map & helpers
     private var mapView: GMSMapView!
     private let geocoder = CLGeocoder()
     private var geocodeCache: [String: CLLocationCoordinate2D] = [:]
+
+    // Floating button
+    private let postButton = UIButton(type: .system)
 
     // MARK: - Firestore (ready to enable later)
     // private let db = Firestore.firestore()
@@ -52,7 +75,7 @@ final class LostItemsViewController: UIViewController {
                                                  target: self,
                                                  action: #selector(close))
 
-        // 1) Build a simple Google Map (centered near UVA by default)
+        // 1) Build Google Map (centered near UVA by default)
         let camera = GMSCameraPosition(latitude: 38.0336, longitude: -78.5080, zoom: 13)
         mapView = GMSMapView(frame: .zero, camera: camera)
         mapView.settings.myLocationButton = true
@@ -66,8 +89,11 @@ final class LostItemsViewController: UIViewController {
             mapView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
-        // 2) Plot your current dummy items by geocoding their location names
+        // 2) Plot current dummy items
         plotDummyItems()
+
+        // 3) Add the floating "+ Post Item" button
+        setupPostButton()
 
         // === Switch to Firestore later (comment out plotDummyItems(), enable below) ===
         /*
@@ -115,25 +141,74 @@ final class LostItemsViewController: UIViewController {
         dismiss(animated: true)
     }
 
-    // MARK: - Dummy plotting
+    // MARK: - Floating Post Button
+
+    private func setupPostButton() {
+        postButton.setTitle("+ Post Item", for: .normal)
+        postButton.setTitleColor(.white, for: .normal)
+        postButton.backgroundColor = .systemOrange
+        postButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
+        postButton.layer.cornerRadius = 24
+        postButton.contentEdgeInsets = UIEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
+
+        // lil shadow for floating look
+        postButton.layer.shadowColor = UIColor.black.cgColor
+        postButton.layer.shadowOpacity = 0.25
+        postButton.layer.shadowRadius = 4
+        postButton.layer.shadowOffset = CGSize(width: 0, height: 2)
+
+        postButton.translatesAutoresizingMaskIntoConstraints = false
+        postButton.addTarget(self, action: #selector(postButtonTapped), for: .touchUpInside)
+
+        view.addSubview(postButton)
+
+        NSLayoutConstraint.activate([
+            postButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
+            postButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+            postButton.heightAnchor.constraint(equalToConstant: 48),
+            postButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 140)
+        ])
+    }
+
+    @objc private func postButtonTapped() {
+        let postVC = PostItemViewController()
+        postVC.delegate = self  // <-- critical: get callback when user submits
+        let nav = UINavigationController(rootViewController: postVC)
+        present(nav, animated: true)
+    }
+
+    // MARK: - Dummy plotting on load
+
     private func plotDummyItems() {
         mapView.clear()
+
+        // plot hardcoded items
         for item in dummyItems {
             let snippet = "\(item.description)\n• \(item.location) • \(item.date)"
-            geocodeAndPin(locationName: item.location, title: item.title, snippet: snippet, completion: nil)
+            geocodeAndPin(locationName: item.location,
+                          title: item.title,
+                          snippet: snippet,
+                          completion: nil)
         }
-        // Optionally center on the first item once it resolves
+
+        // Also center map on the first dummy item (once geocoded)
         if let first = dummyItems.first {
-            geocodeAndPin(locationName: first.location, title: "", snippet: "", centerOnly: true, completion: nil)
+            geocodeAndPin(locationName: first.location,
+                          title: "",
+                          snippet: "",
+                          centerOnly: true,
+                          completion: nil)
         }
     }
 
     // MARK: - Geocoding + pin
+
     private func geocodeAndPin(locationName: String,
                                title: String,
                                snippet: String,
                                centerOnly: Bool = false,
                                completion: ((CLLocationCoordinate2D?) -> Void)?) {
+        // If we’ve geocoded this string before, reuse coords
         if let cached = geocodeCache[locationName] {
             if centerOnly {
                 mapView.animate(toLocation: cached)
@@ -148,13 +223,19 @@ final class LostItemsViewController: UIViewController {
         geocoder.geocodeAddressString(locationName) { [weak self] placemarks, _ in
             guard let self = self else { completion?(nil); return }
             guard let coord = placemarks?.first?.location?.coordinate else { completion?(nil); return }
+
             self.geocodeCache[locationName] = coord
+
             if centerOnly {
                 self.mapView.animate(toLocation: coord)
                 self.mapView.animate(toZoom: 15)
             } else {
                 self.dropPin(title: title, snippet: snippet, at: coord)
+                // Optional: center map on newly added item
+                self.mapView.animate(toLocation: coord)
+                self.mapView.animate(toZoom: 15)
             }
+
             completion?(coord)
         }
     }
@@ -167,3 +248,19 @@ final class LostItemsViewController: UIViewController {
     }
 }
 
+// MARK: - PostItemViewControllerDelegate
+extension LostItemsViewController: PostItemViewControllerDelegate {
+    func postItemViewController(_ vc: PostItemViewController, didPostItem item: LostItem) {
+        // Keep it in memory for this session
+        postedItems.append(item)
+
+        // Build snippet like the dummy ones so it looks consistent
+        let snippet = "\(item.description)\n• \(item.location) • \(item.date)"
+
+        // Geocode the user-provided location, then drop a pin on success
+        geocodeAndPin(locationName: item.location,
+                      title: item.title,
+                      snippet: snippet,
+                      completion: nil)
+    }
+}
