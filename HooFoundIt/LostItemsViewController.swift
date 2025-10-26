@@ -2,18 +2,27 @@
 //  LostItemsViewController.swift
 //  HooFoundIt
 //
-//  Created by Ivan Kisselev on 12/19/24.
+//  Shows a Google Map with pins for lost items.
+//  Uses dummy items that are geocoded by their location name.
+//  Switch to Firestore later by enabling the commented listener block.
 //
 
 import UIKit
+import GoogleMaps
+import CoreLocation
+// import FirebaseFirestore   // <-- uncomment when switching to Firestore
+
+// MARK: - Model (kept simple to match your current dummy data)
+struct LostItem {
+    let title: String
+    let description: String
+    let location: String   // e.g., "Alderman Library"
+    let date: String       // e.g., "2024-12-18"
+}
 
 final class LostItemsViewController: UIViewController {
-    
-    private let searchBar = UISearchBar()
-    private let tableView = UITableView()
-    private let postItemButton = UIButton(type: .system)
-    
-    // Dummy data for lost items
+
+    // MARK: - Dummy data (your original list)
     private let dummyItems = [
         LostItem(title: "iPhone 15 Pro", description: "Lost near Alderman Library. Black case with UVA sticker.", location: "Alderman Library", date: "2024-12-18"),
         LostItem(title: "MacBook Air", description: "Silver MacBook Air with stickers on the back. Last seen in Clemons.", location: "Clemons Library", date: "2024-12-17"),
@@ -24,173 +33,137 @@ final class LostItemsViewController: UIViewController {
         LostItem(title: "Keys", description: "Keychain with UVA lanyard and 3 keys. Car key fob included.", location: "Rice Hall", date: "2024-12-12"),
         LostItem(title: "Wallet", description: "Brown leather wallet with student ID and credit cards.", location: "Scott Stadium", date: "2024-12-11")
     ]
-    
-    private var filteredItems: [LostItem] = []
-    
+
+    // MARK: - Map & helpers
+    private var mapView: GMSMapView!
+    private let geocoder = CLGeocoder()
+    private var geocodeCache: [String: CLLocationCoordinate2D] = [:]
+
+    // MARK: - Firestore (ready to enable later)
+    // private let db = Firestore.firestore()
+    // private var listener: ListenerRegistration?
+
+    // MARK: - Lifecycle
     override func viewDidLoad() {
         super.viewDidLoad()
-        setupUI()
-        filteredItems = dummyItems
-    }
-    
-    private func setupUI() {
-        view.backgroundColor = .systemBackground
         title = "Lost Items"
-        
-        // Setup search bar
-        searchBar.delegate = self
-        searchBar.placeholder = "Search lost items..."
-        searchBar.translatesAutoresizingMaskIntoConstraints = false
-        
-        // Setup table view
-        tableView.delegate = self
-        tableView.dataSource = self
-        tableView.register(LostItemTableViewCell.self, forCellReuseIdentifier: "LostItemCell")
-        tableView.translatesAutoresizingMaskIntoConstraints = false
-        
-        // Setup post item button
-        postItemButton.setTitle("Post New Item", for: .normal)
-        postItemButton.backgroundColor = .systemOrange
-        postItemButton.setTitleColor(.white, for: .normal)
-        postItemButton.layer.cornerRadius = 8
-        postItemButton.addTarget(self, action: #selector(postItemTapped), for: .touchUpInside)
-        postItemButton.translatesAutoresizingMaskIntoConstraints = false
-        
-        // Add subviews
-        view.addSubview(searchBar)
-        view.addSubview(tableView)
-        view.addSubview(postItemButton)
-        
-        // Setup constraints
-        NSLayoutConstraint.activate([
-            searchBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
-            searchBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            searchBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
-            
-            tableView.topAnchor.constraint(equalTo: searchBar.bottomAnchor, constant: 16),
-            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            tableView.bottomAnchor.constraint(equalTo: postItemButton.topAnchor, constant: -16),
-            
-            postItemButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            postItemButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
-            postItemButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -16),
-            postItemButton.heightAnchor.constraint(equalToConstant: 50)
-        ])
-    }
-    
-    @objc private func postItemTapped() {
-        let postItemVC = PostItemViewController()
-        let navController = UINavigationController(rootViewController: postItemVC)
-        present(navController, animated: true)
-    }
-}
+        view.backgroundColor = .systemBackground
+        navigationItem.leftBarButtonItem = .init(barButtonSystemItem: .close,
+                                                 target: self,
+                                                 action: #selector(close))
 
-// MARK: - UISearchBarDelegate
-extension LostItemsViewController: UISearchBarDelegate {
-    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
-        if searchText.isEmpty {
-            filteredItems = dummyItems
-        } else {
-            filteredItems = dummyItems.filter { item in
-                item.title.localizedCaseInsensitiveContains(searchText) ||
-                item.description.localizedCaseInsensitiveContains(searchText) ||
-                item.location.localizedCaseInsensitiveContains(searchText)
+        // 1) Build a simple Google Map (centered near UVA by default)
+        let camera = GMSCameraPosition(latitude: 38.0336, longitude: -78.5080, zoom: 13)
+        mapView = GMSMapView(frame: .zero, camera: camera)
+        mapView.settings.myLocationButton = true
+        mapView.isMyLocationEnabled = true
+        mapView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(mapView)
+        NSLayoutConstraint.activate([
+            mapView.topAnchor.constraint(equalTo: view.topAnchor),
+            mapView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            mapView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            mapView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+
+        // 2) Plot your current dummy items by geocoding their location names
+        plotDummyItems()
+
+        // === Switch to Firestore later (comment out plotDummyItems(), enable below) ===
+        /*
+        listener = db.collection("lostItems")
+            .order(by: "createdAt", descending: true)
+            .limit(to: 300)
+            .addSnapshotListener { [weak self] snap, _ in
+                guard let self = self, let docs = snap?.documents else { return }
+                self.mapView.clear()
+                for d in docs {
+                    let data = d.data()
+                    // Prefer stored coordinates
+                    if let lat = data["lat"] as? CLLocationDegrees,
+                       let lng = data["lng"] as? CLLocationDegrees {
+                        let coord = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+                        let title = (data["title"] as? String) ?? "Lost item"
+                        let desc = (data["description"] as? String) ?? ""
+                        let locationName = data["locationName"] as? String
+                        let dateText = (data["createdAt"] as? Timestamp).map {
+                            DateFormatter.localizedString(from: $0.dateValue(), dateStyle: .short, timeStyle: .short)
+                        }
+                        let snippet = [desc, [locationName, dateText].compactMap{$0}.joined(separator: " • ")]
+                            .filter{ !$0.isEmpty }.joined(separator: "\n")
+                        self.dropPin(title: title, snippet: snippet, at: coord)
+                        continue
+                    }
+                    // Optional: if only a location string is saved, geocode once and write back lat/lng:
+                    if let locName = data["locationName"] as? String, !locName.isEmpty {
+                        self.geocodeAndPin(locationName: locName,
+                                           title: (data["title"] as? String) ?? "Lost item",
+                                           snippet: (data["description"] as? String) ?? "") { coord in
+                            guard let coord else { return }
+                            self.db.collection("lostItems").document(d.documentID).setData([
+                                "lat": coord.latitude, "lng": coord.longitude
+                            ], merge: true)
+                        }
+                    }
+                }
             }
+        */
+    }
+
+    @objc private func close() {
+        // listener?.remove()  // when using Firestore
+        dismiss(animated: true)
+    }
+
+    // MARK: - Dummy plotting
+    private func plotDummyItems() {
+        mapView.clear()
+        for item in dummyItems {
+            let snippet = "\(item.description)\n• \(item.location) • \(item.date)"
+            geocodeAndPin(locationName: item.location, title: item.title, snippet: snippet, completion: nil)
         }
-        tableView.reloadData()
-    }
-    
-    func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
-        searchBar.resignFirstResponder()
-    }
-}
-
-// MARK: - UITableViewDataSource
-extension LostItemsViewController: UITableViewDataSource {
-    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return filteredItems.count
-    }
-    
-    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "LostItemCell", for: indexPath) as! LostItemTableViewCell
-        cell.configure(with: filteredItems[indexPath.row])
-        return cell
-    }
-}
-
-// MARK: - UITableViewDelegate
-extension LostItemsViewController: UITableViewDelegate {
-    func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
-        return 100
-    }
-}
-
-// MARK: - LostItem Model
-struct LostItem {
-    let title: String
-    let description: String
-    let location: String
-    let date: String
-}
-
-// MARK: - Custom Table View Cell
-class LostItemTableViewCell: UITableViewCell {
-    
-    private let titleLabel = UILabel()
-    private let descriptionLabel = UILabel()
-    private let locationLabel = UILabel()
-    private let dateLabel = UILabel()
-    
-    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
-        super.init(style: style, reuseIdentifier: reuseIdentifier)
-        setupUI()
-    }
-    
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-    
-    private func setupUI() {
-        titleLabel.font = .systemFont(ofSize: 16, weight: .semibold)
-        titleLabel.textColor = .label
-        
-        descriptionLabel.font = .systemFont(ofSize: 14)
-        descriptionLabel.textColor = .secondaryLabel
-        descriptionLabel.numberOfLines = 2
-        
-        locationLabel.font = .systemFont(ofSize: 12, weight: .medium)
-        locationLabel.textColor = .systemOrange
-        
-        dateLabel.font = .systemFont(ofSize: 12)
-        dateLabel.textColor = .tertiaryLabel
-        
-        [titleLabel, descriptionLabel, locationLabel, dateLabel].forEach {
-            $0.translatesAutoresizingMaskIntoConstraints = false
-            contentView.addSubview($0)
+        // Optionally center on the first item once it resolves
+        if let first = dummyItems.first {
+            geocodeAndPin(locationName: first.location, title: "", snippet: "", centerOnly: true, completion: nil)
         }
-        
-        NSLayoutConstraint.activate([
-            titleLabel.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 8),
-            titleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
-            titleLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
-            
-            descriptionLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
-            descriptionLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
-            descriptionLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
-            
-            locationLabel.topAnchor.constraint(equalTo: descriptionLabel.bottomAnchor, constant: 8),
-            locationLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
-            
-            dateLabel.topAnchor.constraint(equalTo: descriptionLabel.bottomAnchor, constant: 8),
-            dateLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16)
-        ])
     }
-    
-    func configure(with item: LostItem) {
-        titleLabel.text = item.title
-        descriptionLabel.text = item.description
-        locationLabel.text = "📍 \(item.location)"
-        dateLabel.text = item.date
+
+    // MARK: - Geocoding + pin
+    private func geocodeAndPin(locationName: String,
+                               title: String,
+                               snippet: String,
+                               centerOnly: Bool = false,
+                               completion: ((CLLocationCoordinate2D?) -> Void)?) {
+        if let cached = geocodeCache[locationName] {
+            if centerOnly {
+                mapView.animate(toLocation: cached)
+                mapView.animate(toZoom: 15)
+            } else {
+                dropPin(title: title, snippet: snippet, at: cached)
+            }
+            completion?(cached)
+            return
+        }
+
+        geocoder.geocodeAddressString(locationName) { [weak self] placemarks, _ in
+            guard let self = self else { completion?(nil); return }
+            guard let coord = placemarks?.first?.location?.coordinate else { completion?(nil); return }
+            self.geocodeCache[locationName] = coord
+            if centerOnly {
+                self.mapView.animate(toLocation: coord)
+                self.mapView.animate(toZoom: 15)
+            } else {
+                self.dropPin(title: title, snippet: snippet, at: coord)
+            }
+            completion?(coord)
+        }
+    }
+
+    private func dropPin(title: String, snippet: String, at coord: CLLocationCoordinate2D) {
+        let marker = GMSMarker(position: coord)
+        marker.title = title
+        marker.snippet = snippet
+        marker.map = mapView
     }
 }
+

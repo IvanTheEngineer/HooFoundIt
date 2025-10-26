@@ -30,6 +30,7 @@
 		2C8EE2A22E91DAE6002B1CB8 /* FirebaseRemoteConfig in Frameworks */ = {isa = PBXBuildFile; productRef = 2C8EE2A12E91DAE6002B1CB8 /* FirebaseRemoteConfig */; };
 		2C8EE2A42E91DAE6002B1CB8 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 2C8EE2A32E91DAE6002B1CB8 /* FirebaseStorage */; };
 		2C8EE2A62E91DAE6002B1CB8 /* FirebaseStorageCombine-Community in Frameworks */ = {isa = PBXBuildFile; productRef = 2C8EE2A52E91DAE6002B1CB8 /* FirebaseStorageCombine-Community */; };
+		3DCCA01A2EAE9DE3008886D9 /* GoogleMaps in Frameworks */ = {isa = PBXBuildFile; productRef = 3DCCA0192EAE9DE3008886D9 /* GoogleMaps */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -115,6 +116,7 @@
 				2C8EE2802E91DAE6002B1CB8 /* FirebaseAnalyticsIdentitySupport in Frameworks */,
 				2C8EE27C2E91DAE6002B1CB8 /* FirebaseAnalytics in Frameworks */,
 				2C8EE27E2E91DAE6002B1CB8 /* FirebaseAnalyticsCore in Frameworks */,
+				3DCCA01A2EAE9DE3008886D9 /* GoogleMaps in Frameworks */,
 				2C8EE2822E91DAE6002B1CB8 /* FirebaseAppCheck in Frameworks */,
 				2C8EE27A2E91DAE6002B1CB8 /* FirebaseAI in Frameworks */,
 				2C8EE2902E91DAE6002B1CB8 /* FirebaseFirestore in Frameworks */,
@@ -156,6 +158,7 @@
 				20CD16822E7B33DC00CDC7F0 /* HooFoundIt */,
 				20CD16992E7B33E000CDC7F0 /* HooFoundItTests */,
 				20CD16A32E7B33E000CDC7F0 /* HooFoundItUITests */,
+				3DCCA0182EAE9DE3008886D9 /* Frameworks */,
 				20CD16812E7B33DC00CDC7F0 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -168,6 +171,13 @@
 				20CD16A02E7B33E000CDC7F0 /* HooFoundItUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		3DCCA0182EAE9DE3008886D9 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -213,6 +223,7 @@
 				2C8EE2A12E91DAE6002B1CB8 /* FirebaseRemoteConfig */,
 				2C8EE2A32E91DAE6002B1CB8 /* FirebaseStorage */,
 				2C8EE2A52E91DAE6002B1CB8 /* FirebaseStorageCombine-Community */,
+				3DCCA0192EAE9DE3008886D9 /* GoogleMaps */,
 			);
 			productName = HooFoundIt;
 			productReference = 20CD16802E7B33DC00CDC7F0 /* HooFoundIt.app */;
@@ -298,6 +309,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				2C8EE2782E91DAE6002B1CB8 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				3DCCA0172EAE7FF3008886D9 /* XCRemoteSwiftPackageReference "ios-maps-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 20CD16812E7B33DC00CDC7F0 /* Products */;
@@ -379,9 +391,10 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = HooFoundIt/HooFoundIt.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 6F95446J36;
+				DEVELOPMENT_TEAM = 3J8FDH9FB6;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HooFoundIt/Info.plist;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -389,13 +402,15 @@
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "Shawn-Malik.HooFoundIt";
+				PRODUCT_BUNDLE_IDENTIFIER = LeviDawit.HooFoundIt;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -408,9 +423,10 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = HooFoundIt/HooFoundIt.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 6F95446J36;
+				DEVELOPMENT_TEAM = 3J8FDH9FB6;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HooFoundIt/Info.plist;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -418,13 +434,15 @@
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "Shawn-Malik.HooFoundIt";
+				PRODUCT_BUNDLE_IDENTIFIER = LeviDawit.HooFoundIt;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -674,6 +692,14 @@
 				minimumVersion = 12.3.0;
 			};
 		};
+		3DCCA0172EAE7FF3008886D9 /* XCRemoteSwiftPackageReference "ios-maps-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googlemaps/ios-maps-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.4.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -791,6 +817,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 2C8EE2782E91DAE6002B1CB8 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = "FirebaseStorageCombine-Community";
+		};
+		3DCCA0192EAE9DE3008886D9 /* GoogleMaps */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3DCCA0172EAE7FF3008886D9 /* XCRemoteSwiftPackageReference "ios-maps-sdk" */;
+			productName = GoogleMaps;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
