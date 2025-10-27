@@ -10,6 +10,51 @@ import FirebaseAuth
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let windowScene = (scene as? UIWindowScene) else { return }
+        
+        window = UIWindow(windowScene: windowScene)
+        
+        // Create the tab bar controller
+        let tabBarController = UITabBarController()
+        
+        // Create the view controllers
+        let profileVC = ProfileViewController()
+        let profileNav = UINavigationController(rootViewController: profileVC)
+        profileNav.tabBarItem = UITabBarItem(title: "Profile", image: UIImage(systemName: "person.circle"), tag: 0)
+        
+        let postVC = PostItemViewController()
+        let postNav = UINavigationController(rootViewController: postVC)
+        postNav.tabBarItem = UITabBarItem(title: "Post", image: UIImage(systemName: "plus.circle"), tag: 1)
+        
+        let listVC = ListViewController()
+        let listNav = UINavigationController(rootViewController: listVC)
+        listNav.tabBarItem = UITabBarItem(title: "List", image: UIImage(systemName: "list.bullet"), tag: 2)
+        
+        let mapVC = MapViewController()
+        let mapNav = UINavigationController(rootViewController: mapVC)
+        mapNav.tabBarItem = UITabBarItem(title: "Map", image: UIImage(systemName: "map"), tag: 3)
+        
+        // Configure tab bar appearance
+        if #available(iOS 15.0, *) {
+            let appearance = UITabBarAppearance()
+            appearance.configureWithOpaqueBackground()
+            appearance.backgroundColor = .systemBackground
+            tabBarController.tabBar.standardAppearance = appearance
+            tabBarController.tabBar.scrollEdgeAppearance = appearance
+        }
+        
+        // Set view controllers
+        tabBarController.viewControllers = [profileNav, postNav, listNav, mapNav]
+        
+        // Set delegate after map is created
+        postVC.delegate = mapVC
+        mapVC.postDelegate = postVC // Give map a reference to post VC for button presentation
+        
+        window?.rootViewController = tabBarController
+        window?.makeKeyAndVisible()
+    }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         guard let url = URLContexts.first?.url else { return }

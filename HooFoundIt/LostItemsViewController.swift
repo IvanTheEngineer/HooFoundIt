@@ -10,49 +10,10 @@
 import UIKit
 import GoogleMaps
 import CoreLocation
+import FirebaseAuth
 // import FirebaseFirestore   // <-- uncomment when switching to Firestore
 
-final class LostItemsViewController: UIViewController {
-
-    // MARK: - Data
-    // Existing dummy data from your original list
-    private let dummyItems = [
-        LostItem(title: "iPhone 15 Pro",
-                 description: "Lost near Alderman Library. Black case with UVA sticker.",
-                 location: "Alderman Library",
-                 date: "2024-12-18"),
-        LostItem(title: "MacBook Air",
-                 description: "Silver MacBook Air with stickers on the back. Last seen in Clemons.",
-                 location: "Clemons Library",
-                 date: "2024-12-17"),
-        LostItem(title: "AirPods Pro",
-                 description: "White AirPods Pro in black case. Lost during basketball game.",
-                 location: "Mem Gym",
-                 date: "2024-12-16"),
-        LostItem(title: "UVA Hoodie",
-                 description: "Navy blue UVA hoodie with orange lettering. Size L.",
-                 location: "Newcomb Hall",
-                 date: "2024-12-15"),
-        LostItem(title: "Water Bottle",
-                 description: "Hydro Flask water bottle, navy blue with UVA logo.",
-                 location: "Clark Hall",
-                 date: "2024-12-14"),
-        LostItem(title: "Textbook",
-                 description: "Calculus textbook by Stewart. 8th edition.",
-                 location: "Chemistry Building",
-                 date: "2024-12-13"),
-        LostItem(title: "Keys",
-                 description: "Keychain with UVA lanyard and 3 keys. Car key fob included.",
-                 location: "Rice Hall",
-                 date: "2024-12-12"),
-        LostItem(title: "Wallet",
-                 description: "Brown leather wallet with student ID and credit cards.",
-                 location: "Scott Stadium",
-                 date: "2024-12-11")
-    ]
-
-    // Items the user posts while this VC is alive (session-local for now)
-    private var postedItems: [LostItem] = []
+final class MapViewController: UIViewController {
 
     // MARK: - Map & helpers
     private var mapView: GMSMapView!
@@ -61,6 +22,11 @@ final class LostItemsViewController: UIViewController {
 
     // Floating button
     private let postButton = UIButton(type: .system)
+    
+    // Reference to the Post tab VC so the floating button can use it
+    weak var postDelegate: PostItemViewController?
+    
+    private var authListener: AuthStateDidChangeListenerHandle?
 
     // MARK: - Firestore (ready to enable later)
     // private let db = Firestore.firestore()
@@ -69,12 +35,9 @@ final class LostItemsViewController: UIViewController {
     // MARK: - Lifecycle
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "Lost Items"
+        title = "Map"
         view.backgroundColor = .systemBackground
-        navigationItem.leftBarButtonItem = .init(barButtonSystemItem: .close,
-                                                 target: self,
-                                                 action: #selector(close))
-
+        
         // 1) Build Google Map (centered near UVA by default)
         let camera = GMSCameraPosition(latitude: 38.0336, longitude: -78.5080, zoom: 13)
         mapView = GMSMapView(frame: .zero, camera: camera)
@@ -89,56 +52,61 @@ final class LostItemsViewController: UIViewController {
             mapView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
-        // 2) Plot current dummy items
-        plotDummyItems()
+        // 2) Load and plot items
+        loadItems()
 
         // 3) Add the floating "+ Post Item" button
         setupPostButton()
-
-        // === Switch to Firestore later (comment out plotDummyItems(), enable below) ===
-        /*
-        listener = db.collection("lostItems")
-            .order(by: "createdAt", descending: true)
-            .limit(to: 300)
-            .addSnapshotListener { [weak self] snap, _ in
-                guard let self = self, let docs = snap?.documents else { return }
-                self.mapView.clear()
-                for d in docs {
-                    let data = d.data()
-                    // Prefer stored coordinates
-                    if let lat = data["lat"] as? CLLocationDegrees,
-                       let lng = data["lng"] as? CLLocationDegrees {
-                        let coord = CLLocationCoordinate2D(latitude: lat, longitude: lng)
-                        let title = (data["title"] as? String) ?? "Lost item"
-                        let desc = (data["description"] as? String) ?? ""
-                        let locationName = data["locationName"] as? String
-                        let dateText = (data["createdAt"] as? Timestamp).map {
-                            DateFormatter.localizedString(from: $0.dateValue(), dateStyle: .short, timeStyle: .short)
-                        }
-                        let snippet = [desc, [locationName, dateText].compactMap{$0}.joined(separator: " • ")]
-                            .filter{ !$0.isEmpty }.joined(separator: "\n")
-                        self.dropPin(title: title, snippet: snippet, at: coord)
-                        continue
-                    }
-                    // Optional: if only a location string is saved, geocode once and write back lat/lng:
-                    if let locName = data["locationName"] as? String, !locName.isEmpty {
-                        self.geocodeAndPin(locationName: locName,
-                                           title: (data["title"] as? String) ?? "Lost item",
-                                           snippet: (data["description"] as? String) ?? "") { coord in
-                            guard let coord else { return }
-                            self.db.collection("lostItems").document(d.documentID).setData([
-                                "lat": coord.latitude, "lng": coord.longitude
-                            ], merge: true)
-                        }
-                    }
-                }
-            }
-        */
+        
+        // 4) Listen for updates
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(itemsDidUpdate),
+            name: .lostItemsDidUpdate,
+            object: nil
+        )
+        
+        // 5) Listen for auth changes
+        wireAuthListener()
     }
-
-    @objc private func close() {
-        // listener?.remove()  // when using Firestore
-        dismiss(animated: true)
+    
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // Update button state
+        updatePostButton(for: Auth.auth().currentUser)
+    }
+    
+    deinit {
+        if let h = authListener { Auth.auth().removeStateDidChangeListener(h) }
+        NotificationCenter.default.removeObserver(self)
+    }
+    
+    private func wireAuthListener() {
+        authListener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            self?.updatePostButton(for: user)
+        }
+    }
+    
+    private func updatePostButton(for user: User?) {
+        let isLoggedIn = user != nil
+        postButton.isEnabled = isLoggedIn
+        
+        if isLoggedIn {
+            postButton.backgroundColor = .systemOrange
+            postButton.alpha = 1.0
+            postButton.layer.shadowOpacity = 0.4
+        } else {
+            postButton.backgroundColor = .systemGray4
+            postButton.alpha = 0.6
+            postButton.layer.shadowOpacity = 0
+        }
+    }
+    
+    @objc private func itemsDidUpdate() {
+        print("📢 Map: Items updated notification received")
+        DispatchQueue.main.async {
+            self.loadItems()
+        }
     }
 
     // MARK: - Floating Post Button
@@ -147,43 +115,82 @@ final class LostItemsViewController: UIViewController {
         postButton.setTitle("+ Post Item", for: .normal)
         postButton.setTitleColor(.white, for: .normal)
         postButton.backgroundColor = .systemOrange
-        postButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
-        postButton.layer.cornerRadius = 24
-        postButton.contentEdgeInsets = UIEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
+        postButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+        postButton.layer.cornerRadius = 28
+        postButton.contentEdgeInsets = UIEdgeInsets(top: 14, left: 20, bottom: 14, right: 20)
 
-        // lil shadow for floating look
-        postButton.layer.shadowColor = UIColor.black.cgColor
-        postButton.layer.shadowOpacity = 0.25
-        postButton.layer.shadowRadius = 4
-        postButton.layer.shadowOffset = CGSize(width: 0, height: 2)
+        // Enhanced shadow for modern floating look
+        postButton.layer.shadowColor = UIColor.orange.cgColor
+        postButton.layer.shadowOpacity = 0.4
+        postButton.layer.shadowRadius = 12
+        postButton.layer.shadowOffset = CGSize(width: 0, height: 4)
 
         postButton.translatesAutoresizingMaskIntoConstraints = false
         postButton.addTarget(self, action: #selector(postButtonTapped), for: .touchUpInside)
+        
+        // Add press animation
+        postButton.addTarget(self, action: #selector(buttonPressed(_:)), for: [.touchDown, .touchDragEnter])
+        postButton.addTarget(self, action: #selector(buttonReleased(_:)), for: [.touchUpInside, .touchUpOutside, .touchDragExit, .touchCancel])
 
         view.addSubview(postButton)
 
         NSLayoutConstraint.activate([
-            postButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
-            postButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
-            postButton.heightAnchor.constraint(equalToConstant: 48),
-            postButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 140)
+            postButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
+            postButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
+            postButton.heightAnchor.constraint(equalToConstant: 56),
+            postButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 150)
         ])
+    }
+    
+    @objc private func buttonPressed(_ sender: UIButton) {
+        UIView.animate(withDuration: 0.1) {
+            sender.transform = CGAffineTransform(scaleX: 0.94, y: 0.94)
+        }
+    }
+    
+    @objc private func buttonReleased(_ sender: UIButton) {
+        UIView.animate(withDuration: 0.1) {
+            sender.transform = .identity
+        }
     }
 
     @objc private func postButtonTapped() {
-        let postVC = PostItemViewController()
-        postVC.delegate = self  // <-- critical: get callback when user submits
-        let nav = UINavigationController(rootViewController: postVC)
-        present(nav, animated: true)
+        // Check authentication
+        guard Auth.auth().currentUser != nil else {
+            // Switch to Profile tab to prompt login
+            if let tabController = tabBarController {
+                tabController.selectedIndex = 0
+            }
+            return
+        }
+        
+        // Use the existing Post tab VC if available
+        if postDelegate != nil {
+            // Switch to the Post tab
+            if let tabController = tabBarController {
+                tabController.selectedIndex = 1
+            }
+        } else {
+            // Fallback: present modal (this should rarely happen)
+            let postVC = PostItemViewController()
+            postVC.delegate = self
+            let nav = UINavigationController(rootViewController: postVC)
+            present(nav, animated: true)
+        }
     }
 
-    // MARK: - Dummy plotting on load
+    // MARK: - Load and plot items
 
-    private func plotDummyItems() {
+    private func loadItems() {
+        print("🗺️ Map: Loading items...")
         mapView.clear()
-
-        // plot hardcoded items
-        for item in dummyItems {
+        
+        let items = LostItemsManager.shared.allItems
+        print("🗺️ Map: Found \(items.count) items to plot")
+        
+        // Plot all items
+        for item in items {
+            print("🗺️ Map: Plotting \(item.title) at \(item.location)")
             let snippet = "\(item.description)\n• \(item.location) • \(item.date)"
             geocodeAndPin(locationName: item.location,
                           title: item.title,
@@ -191,13 +198,19 @@ final class LostItemsViewController: UIViewController {
                           completion: nil)
         }
 
-        // Also center map on the first dummy item (once geocoded)
-        if let first = dummyItems.first {
+        // Center map on the first item (once geocoded), or default to Charlottesville
+        if let first = items.first {
             geocodeAndPin(locationName: first.location,
                           title: "",
                           snippet: "",
                           centerOnly: true,
                           completion: nil)
+        } else {
+            // No items, center on Charlottesville/UVA by default
+            print("🗺️ Map: No items found, centering on Charlottesville")
+            let uvaCenter = CLLocationCoordinate2D(latitude: 38.0336, longitude: -78.5080)
+            mapView.animate(toLocation: uvaCenter)
+            mapView.animate(toZoom: 13)
         }
     }
 
@@ -208,7 +221,7 @@ final class LostItemsViewController: UIViewController {
                                snippet: String,
                                centerOnly: Bool = false,
                                completion: ((CLLocationCoordinate2D?) -> Void)?) {
-        // If we’ve geocoded this string before, reuse coords
+        // If we've geocoded this string before, reuse coords
         if let cached = geocodeCache[locationName] {
             if centerOnly {
                 mapView.animate(toLocation: cached)
@@ -220,10 +233,20 @@ final class LostItemsViewController: UIViewController {
             return
         }
 
-        geocoder.geocodeAddressString(locationName) { [weak self] placemarks, _ in
+        geocoder.geocodeAddressString(locationName) { [weak self] placemarks, error in
             guard let self = self else { completion?(nil); return }
-            guard let coord = placemarks?.first?.location?.coordinate else { completion?(nil); return }
+            if let error = error {
+                print("❌ Map: Geocoding error for '\(locationName)': \(error.localizedDescription)")
+                completion?(nil)
+                return
+            }
+            guard let coord = placemarks?.first?.location?.coordinate else {
+                print("⚠️ Map: No coordinates found for '\(locationName)'")
+                completion?(nil)
+                return
+            }
 
+            print("✅ Map: Geocoded '\(locationName)' to (\(coord.latitude), \(coord.longitude))")
             self.geocodeCache[locationName] = coord
 
             if centerOnly {
@@ -249,18 +272,11 @@ final class LostItemsViewController: UIViewController {
 }
 
 // MARK: - PostItemViewControllerDelegate
-extension LostItemsViewController: PostItemViewControllerDelegate {
+extension MapViewController: PostItemViewControllerDelegate {
     func postItemViewController(_ vc: PostItemViewController, didPostItem item: LostItem) {
-        // Keep it in memory for this session
-        postedItems.append(item)
-
-        // Build snippet like the dummy ones so it looks consistent
-        let snippet = "\(item.description)\n• \(item.location) • \(item.date)"
-
-        // Geocode the user-provided location, then drop a pin on success
-        geocodeAndPin(locationName: item.location,
-                      title: item.title,
-                      snippet: snippet,
-                      completion: nil)
+        print("📝 Map: Delegate received new item '\(item.title)'")
+        // The item is already added to LostItemsManager in PostItemViewController
+        // The notification will trigger loadItems() which will plot it
+        // No need to manually geocode here to avoid duplicate pins
     }
 }
