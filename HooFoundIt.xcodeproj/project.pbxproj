@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2C224DA32EB0357200DE9A39 /* GooglePlaces in Frameworks */ = {isa = PBXBuildFile; productRef = 2C224DA22EB0357200DE9A39 /* GooglePlaces */; };
+		2C224DA52EB0357200DE9A39 /* GooglePlacesSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 2C224DA42EB0357200DE9A39 /* GooglePlacesSwift */; };
 		2C8EE27A2E91DAE6002B1CB8 /* FirebaseAI in Frameworks */ = {isa = PBXBuildFile; productRef = 2C8EE2792E91DAE6002B1CB8 /* FirebaseAI */; };
 		2C8EE27C2E91DAE6002B1CB8 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 2C8EE27B2E91DAE6002B1CB8 /* FirebaseAnalytics */; };
 		2C8EE27E2E91DAE6002B1CB8 /* FirebaseAnalyticsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2C8EE27D2E91DAE6002B1CB8 /* FirebaseAnalyticsCore */; };
@@ -117,6 +119,7 @@
 				2C8EE27C2E91DAE6002B1CB8 /* FirebaseAnalytics in Frameworks */,
 				2C8EE27E2E91DAE6002B1CB8 /* FirebaseAnalyticsCore in Frameworks */,
 				3DCCA01A2EAE9DE3008886D9 /* GoogleMaps in Frameworks */,
+				2C224DA52EB0357200DE9A39 /* GooglePlacesSwift in Frameworks */,
 				2C8EE2822E91DAE6002B1CB8 /* FirebaseAppCheck in Frameworks */,
 				2C8EE27A2E91DAE6002B1CB8 /* FirebaseAI in Frameworks */,
 				2C8EE2902E91DAE6002B1CB8 /* FirebaseFirestore in Frameworks */,
@@ -131,6 +134,7 @@
 				2C8EE29C2E91DAE6002B1CB8 /* FirebaseMLModelDownloader in Frameworks */,
 				2C8EE2A42E91DAE6002B1CB8 /* FirebaseStorage in Frameworks */,
 				2C8EE28A2E91DAE6002B1CB8 /* FirebaseCore in Frameworks */,
+				2C224DA32EB0357200DE9A39 /* GooglePlaces in Frameworks */,
 				2C8EE2882E91DAE6002B1CB8 /* FirebaseAuthCombine-Community in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -224,6 +228,8 @@
 				2C8EE2A32E91DAE6002B1CB8 /* FirebaseStorage */,
 				2C8EE2A52E91DAE6002B1CB8 /* FirebaseStorageCombine-Community */,
 				3DCCA0192EAE9DE3008886D9 /* GoogleMaps */,
+				2C224DA22EB0357200DE9A39 /* GooglePlaces */,
+				2C224DA42EB0357200DE9A39 /* GooglePlacesSwift */,
 			);
 			productName = HooFoundIt;
 			productReference = 20CD16802E7B33DC00CDC7F0 /* HooFoundIt.app */;
@@ -310,6 +316,7 @@
 			packageReferences = (
 				2C8EE2782E91DAE6002B1CB8 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				3DCCA0172EAE7FF3008886D9 /* XCRemoteSwiftPackageReference "ios-maps-sdk" */,
+				2C224D5B2EB031A600DE9A39 /* XCRemoteSwiftPackageReference "ios-places-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 20CD16812E7B33DC00CDC7F0 /* Products */;
@@ -684,6 +691,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		2C224D5B2EB031A600DE9A39 /* XCRemoteSwiftPackageReference "ios-places-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googlemaps/ios-places-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.4.0;
+			};
+		};
 		2C8EE2782E91DAE6002B1CB8 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
@@ -703,6 +718,16 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		2C224DA22EB0357200DE9A39 /* GooglePlaces */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2C224D5B2EB031A600DE9A39 /* XCRemoteSwiftPackageReference "ios-places-sdk" */;
+			productName = GooglePlaces;
+		};
+		2C224DA42EB0357200DE9A39 /* GooglePlacesSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2C224D5B2EB031A600DE9A39 /* XCRemoteSwiftPackageReference "ios-places-sdk" */;
+			productName = GooglePlacesSwift;
+		};
 		2C8EE2792E91DAE6002B1CB8 /* FirebaseAI */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 2C8EE2782E91DAE6002B1CB8 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;

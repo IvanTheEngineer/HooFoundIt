@@ -6,6 +6,11 @@
 
 import UIKit
 import FirebaseAuth
+import FirebaseStorage
+import FirebaseFirestore
+import Photos
+import GooglePlaces
+import CoreLocation
 
 final class PostItemViewController: UIViewController {
 
@@ -25,6 +30,7 @@ final class PostItemViewController: UIViewController {
     private let descriptionLabel = UILabel()
     private let locationLabel = UILabel()
     private let contactLabel = UILabel()
+    private let imageLabel = UILabel()
 
     private let submitButton = UIButton(type: .system)
     private let cancelButton = UIButton(type: .system)
@@ -32,7 +38,23 @@ final class PostItemViewController: UIViewController {
     private let infoLabel = UILabel()
     private let loginPromptLabel = UILabel()
     
+    // Image picker
+    private let imageView = UIImageView()
+    private let addImageButton = UIButton(type: .system)
+    private var selectedImage: UIImage?
+    
     private var authListener: AuthStateDidChangeListenerHandle?
+    private let storage = Storage.storage()
+    private let db = Firestore.firestore()
+    
+    // Google Places
+    private var selectedPlaceName: String?
+    private var selectedLatitude: Double?
+    private var selectedLongitude: Double?
+    
+    // Location Manager
+    private let locationManager = CLLocationManager()
+    private var currentLocationButton: UIButton!
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -123,14 +145,18 @@ final class PostItemViewController: UIViewController {
         contactLabel.font = .systemFont(ofSize: 17, weight: .semibold)
         contactLabel.textColor = .label
 
-        [titleLabel, descriptionLabel, locationLabel, contactLabel].forEach {
+        imageLabel.text = "Add Image (Optional)"
+        imageLabel.font = .systemFont(ofSize: 17, weight: .semibold)
+        imageLabel.textColor = .label
+
+        [titleLabel, descriptionLabel, locationLabel, contactLabel, imageLabel].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             contentView.addSubview($0)
         }
 
         // Fields with modern styling
         setupTextField(titleTextField, placeholder: "e.g., iPhone 15 Pro")
-        setupTextField(locationTextField, placeholder: "e.g., Alderman Library")
+        setupLocationField() // Special setup for location with Places Autocomplete
         setupTextField(contactTextField, placeholder: "Email or phone number")
 
         // Description box with modern styling
@@ -142,6 +168,9 @@ final class PostItemViewController: UIViewController {
         descriptionTextView.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
         descriptionTextView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(descriptionTextView)
+
+        // Image picker UI
+        setupImagePickerUI()
 
         // Buttons with modern styling
         submitButton.setTitle("Submit", for: .normal)
@@ -220,7 +249,7 @@ final class PostItemViewController: UIViewController {
             locationTextField.heightAnchor.constraint(equalToConstant: 50),
 
             // Contact
-            contactLabel.topAnchor.constraint(equalTo: locationTextField.bottomAnchor, constant: 24),
+            contactLabel.topAnchor.constraint(equalTo: currentLocationButton.bottomAnchor, constant: 16),
             contactLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             contactLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
 
@@ -229,8 +258,23 @@ final class PostItemViewController: UIViewController {
             contactTextField.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             contactTextField.heightAnchor.constraint(equalToConstant: 50),
 
+            // Image
+            imageLabel.topAnchor.constraint(equalTo: contactTextField.bottomAnchor, constant: 24),
+            imageLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            imageLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+
+            addImageButton.topAnchor.constraint(equalTo: imageLabel.bottomAnchor, constant: 10),
+            addImageButton.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            addImageButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+            addImageButton.heightAnchor.constraint(equalToConstant: 50),
+
+            imageView.topAnchor.constraint(equalTo: addImageButton.topAnchor),
+            imageView.leadingAnchor.constraint(equalTo: addImageButton.leadingAnchor),
+            imageView.trailingAnchor.constraint(equalTo: addImageButton.trailingAnchor),
+            imageView.bottomAnchor.constraint(equalTo: addImageButton.bottomAnchor),
+
             // Buttons
-            submitButton.topAnchor.constraint(equalTo: contactTextField.bottomAnchor, constant: 36),
+            submitButton.topAnchor.constraint(equalTo: addImageButton.bottomAnchor, constant: 36),
             submitButton.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             submitButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             submitButton.heightAnchor.constraint(equalToConstant: 56),
@@ -250,6 +294,95 @@ final class PostItemViewController: UIViewController {
         textField.leftViewMode = .always
         textField.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(textField)
+    }
+    
+    private func setupLocationField() {
+        locationTextField.placeholder = "Tap to search location 📍"
+        locationTextField.font = .systemFont(ofSize: 17)
+        locationTextField.backgroundColor = .secondarySystemBackground
+        locationTextField.borderStyle = .none
+        locationTextField.layer.borderColor = UIColor.systemGray4.cgColor
+        locationTextField.layer.borderWidth = 1.5
+        locationTextField.layer.cornerRadius = 12
+        locationTextField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 0))
+        locationTextField.leftViewMode = .always
+        locationTextField.translatesAutoresizingMaskIntoConstraints = false
+        
+        // Make it read-only and tappable
+        locationTextField.isUserInteractionEnabled = true
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(openPlacesPicker))
+        locationTextField.addGestureRecognizer(tapGesture)
+        
+        // Add a search icon on the right
+        let searchIcon = UIImageView(image: UIImage(systemName: "magnifyingglass"))
+        searchIcon.tintColor = .systemOrange
+        searchIcon.contentMode = .scaleAspectFit
+        let iconContainer = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 30))
+        searchIcon.frame = CGRect(x: 10, y: 5, width: 20, height: 20)
+        iconContainer.addSubview(searchIcon)
+        locationTextField.rightView = iconContainer
+        locationTextField.rightViewMode = .always
+        
+        contentView.addSubview(locationTextField)
+        
+        // Add "Use Current Location" button
+        currentLocationButton = UIButton(type: .system)
+        currentLocationButton.setTitle("📍 Use Current Location", for: .normal)
+        currentLocationButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
+        currentLocationButton.setTitleColor(.systemBlue, for: .normal)
+        currentLocationButton.addTarget(self, action: #selector(useCurrentLocation), for: .touchUpInside)
+        currentLocationButton.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(currentLocationButton)
+        
+        NSLayoutConstraint.activate([
+            currentLocationButton.topAnchor.constraint(equalTo: locationTextField.bottomAnchor, constant: 8),
+            currentLocationButton.leadingAnchor.constraint(equalTo: locationTextField.leadingAnchor),
+            currentLocationButton.heightAnchor.constraint(equalToConstant: 30)
+        ])
+        
+        // Setup location manager
+        locationManager.delegate = self
+        locationManager.desiredAccuracy = kCLLocationAccuracyBest
+    }
+    
+    @objc private func openPlacesPicker() {
+        guard locationTextField.isEnabled else { return }
+        
+        let autocompleteController = GMSAutocompleteViewController()
+        autocompleteController.delegate = self
+        
+        // Customize appearance
+        let fields: GMSPlaceField = [.name, .formattedAddress, .coordinate]
+        autocompleteController.placeFields = fields
+        
+        present(autocompleteController, animated: true)
+    }
+    
+    private func setupImagePickerUI() {
+        // Image view
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        imageView.layer.cornerRadius = 12
+        imageView.backgroundColor = .secondarySystemBackground
+        imageView.layer.borderColor = UIColor.systemGray4.cgColor
+        imageView.layer.borderWidth = 1.5
+        imageView.isHidden = true
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(imageView)
+        
+        // Add image button
+        addImageButton.setTitle("📷 Add Photo", for: .normal)
+        addImageButton.setTitleColor(.systemOrange, for: .normal)
+        addImageButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+        addImageButton.backgroundColor = .secondarySystemBackground
+        addImageButton.layer.borderColor = UIColor.systemOrange.cgColor
+        addImageButton.layer.borderWidth = 1.5
+        addImageButton.layer.cornerRadius = 12
+        addImageButton.addTarget(self, action: #selector(addImageTapped), for: .touchUpInside)
+        addImageButton.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(addImageButton)
+        
+        // Constraints for image picker UI will be added to the main NSLayoutConstraint.activate call
     }
     
     @objc private func buttonPressed(_ sender: UIButton) {
@@ -321,16 +454,26 @@ final class PostItemViewController: UIViewController {
 
     @objc private func submitTapped() {
         // Check authentication
-        guard Auth.auth().currentUser != nil else {
+        guard let user = Auth.auth().currentUser else {
             showAlert(title: "Not Logged In",
                       message: "Please log in to post a lost item.")
             return
+        }
+        
+        // Debug: Print auth token info
+        user.getIDToken { token, error in
+            if let token = token {
+                print("🔑 Auth token exists (length: \(token.count))")
+            } else if let error = error {
+                print("❌ Auth token error: \(error.localizedDescription)")
+            }
         }
         
         // Validate required fields
         let title = titleTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let description = descriptionTextView.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let location = locationTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let contact = contactTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard !title.isEmpty, !description.isEmpty, !location.isEmpty else {
             showAlert(title: "Missing Information",
@@ -338,31 +481,186 @@ final class PostItemViewController: UIViewController {
             return
         }
 
-        // Build a LostItem to hand back to the map
-        let df = DateFormatter()
-        df.dateFormat = "yyyy-MM-dd"
-        let todayString = df.string(from: Date())
+        // Show loading indicator
+        let loadingAlert = UIAlertController(title: "Posting...", message: "Please wait", preferredStyle: .alert)
+        present(loadingAlert, animated: true)
 
-        let newItem = LostItem(
-            title: title,
-            description: description,
-            location: location,
-            date: todayString
-        )
+        // Force refresh auth token to ensure Storage/Firestore can verify it
+        user.getIDTokenForcingRefresh(true) { [weak self] token, error in
+            guard let self = self else { return }
+            
+            if let error = error {
+                DispatchQueue.main.async {
+                    loadingAlert.dismiss(animated: true) {
+                        self.showAlert(title: "Authentication Error", 
+                                     message: "Failed to refresh auth token: \(error.localizedDescription)")
+                    }
+                }
+                return
+            }
+            
+            print("✅ Auth token refreshed successfully")
+            
+            // Upload image first if present
+            self.uploadImage { [weak self] result in
+            guard let self = self else { return }
+            
+            switch result {
+            case .success(let imageURL):
+                // Build a LostItem
+                let df = DateFormatter()
+                df.dateFormat = "yyyy-MM-dd"
+                let todayString = df.string(from: Date())
 
-        // Add to shared manager
-        LostItemsManager.shared.addItem(newItem)
+                let newItem = LostItem(
+                    title: title,
+                    description: description,
+                    location: location,
+                    date: todayString,
+                    contact: contact?.isEmpty == false ? contact : nil,
+                    imageURL: imageURL,
+                    documentID: nil
+                )
+
+                // Save to Firestore
+                self.saveToFirestore(item: newItem, userID: user.uid) { firestoreResult in
+                    DispatchQueue.main.async {
+                        loadingAlert.dismiss(animated: true) {
+                            switch firestoreResult {
+                            case .success(let documentID):
+                                // Create item with document ID
+                                let finalItem = LostItem(
+                                    title: title,
+                                    description: description,
+                                    location: location,
+                                    date: todayString,
+                                    contact: contact?.isEmpty == false ? contact : nil,
+                                    imageURL: imageURL,
+                                    documentID: documentID
+                                )
+                                
+                                // Add to shared manager
+                                LostItemsManager.shared.addItem(finalItem)
+                                
+                                // Tell delegate
+                                self.delegate?.postItemViewController(self, didPostItem: finalItem)
+
+                                self.showAlert(title: "Success", message: "Your lost item has been posted!") {
+                                    // Clear the form
+                                    self.titleTextField.text = ""
+                                    self.descriptionTextView.text = ""
+                                    self.locationTextField.text = ""
+                                    self.selectedPlaceName = nil
+                                    self.selectedLatitude = nil
+                                    self.selectedLongitude = nil
+                                    self.contactTextField.text = ""
+                                    self.selectedImage = nil
+                                    self.imageView.isHidden = true
+                                    self.addImageButton.isHidden = false
+                                }
+                                
+                            case .failure(let error):
+                                self.showAlert(title: "Error", 
+                                             message: "Failed to save item: \(error.localizedDescription)\n\nPlease check your Firebase Firestore security rules.")
+                            }
+                        }
+                    }
+                }
+                
+            case .failure(let error):
+                DispatchQueue.main.async {
+                    loadingAlert.dismiss(animated: true) {
+                        self.showAlert(title: "Upload Error", 
+                                     message: "Failed to upload image: \(error.localizedDescription)\n\nPlease check your Firebase Storage security rules.")
+                    }
+                }
+            }
+            }
+        }
+    }
+    
+    private func uploadImage(completion: @escaping (Result<String?, Error>) -> Void) {
+        guard let image = selectedImage else {
+            completion(.success(nil))
+            return
+        }
         
-        // Tell delegate (if we have one)
-        delegate?.postItemViewController(self, didPostItem: newItem)
-
-        // TODO: Save to backend (Firestore, etc.) later
-        showAlert(title: "Success", message: "Your lost item has been posted!") { [weak self] in
-            // Clear the form
-            self?.titleTextField.text = ""
-            self?.descriptionTextView.text = ""
-            self?.locationTextField.text = ""
-            self?.contactTextField.text = ""
+        // Resize image to reduce storage size
+        guard let imageData = image.jpegData(compressionQuality: 0.5) else {
+            completion(.success(nil))
+            return
+        }
+        
+        let filename = UUID().uuidString + ".jpg"
+        let storageRef = storage.reference().child("item_images").child(filename)
+        
+        // Add metadata with custom claims
+        let metadata = StorageMetadata()
+        metadata.contentType = "image/jpeg"
+        if let userId = Auth.auth().currentUser?.uid {
+            metadata.customMetadata = ["uploadedBy": userId]
+        }
+        
+        print("📤 Attempting to upload to: \(storageRef.fullPath)")
+        print("🔐 Current user ID: \(Auth.auth().currentUser?.uid ?? "none")")
+        
+        storageRef.putData(imageData, metadata: metadata) { metadata, error in
+            if let error = error {
+                print("❌ Error uploading image: \(error.localizedDescription)")
+                print("❌ Error domain: \((error as NSError).domain)")
+                print("❌ Error code: \((error as NSError).code)")
+                completion(.failure(error))
+                return
+            }
+            
+            print("✅ Image uploaded, getting download URL...")
+            
+            storageRef.downloadURL { url, error in
+                if let error = error {
+                    print("❌ Error getting download URL: \(error.localizedDescription)")
+                    completion(.failure(error))
+                    return
+                }
+                
+                print("✅ Image uploaded successfully: \(url?.absoluteString ?? "no url")")
+                completion(.success(url?.absoluteString))
+            }
+        }
+    }
+    
+    private func saveToFirestore(item: LostItem, userID: String, completion: @escaping (Result<String?, Error>) -> Void) {
+        var data: [String: Any] = [
+            "title": item.title,
+            "description": item.description,
+            "location": item.location,
+            "date": item.date,
+            "userID": userID,
+            "timestamp": Timestamp()
+        ]
+        
+        // Add coordinates if available
+        if let lat = selectedLatitude, let lon = selectedLongitude {
+            data["latitude"] = lat
+            data["longitude"] = lon
+        }
+        
+        if let contact = item.contact {
+            data["contact"] = contact
+        }
+        
+        if let imageURL = item.imageURL {
+            data["imageURL"] = imageURL
+        }
+        
+        var docRef: DocumentReference?
+        docRef = db.collection("lostItems").addDocument(data: data) { error in
+            if let error = error {
+                print("❌ Error saving to Firestore: \(error.localizedDescription)")
+                completion(.failure(error))
+            } else {
+                print("✅ Document saved successfully with ID: \(docRef?.documentID ?? "unknown")")
+                completion(.success(docRef?.documentID))
+            }
         }
     }
 
@@ -378,5 +676,175 @@ final class PostItemViewController: UIViewController {
         let ac = UIAlertController(title: title, message: message, preferredStyle: .alert)
         ac.addAction(UIAlertAction(title: "OK", style: .default) { _ in completion?() })
         present(ac, animated: true)
+    }
+    
+    // MARK: - Image Picker
+    
+    @objc private func addImageTapped() {
+        let alert = UIAlertController(title: "Add Photo", message: "Choose an option", preferredStyle: .actionSheet)
+        
+        alert.addAction(UIAlertAction(title: "Camera", style: .default) { [weak self] _ in
+            self?.presentImagePicker(sourceType: .camera)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Photo Library", style: .default) { [weak self] _ in
+            self?.presentImagePicker(sourceType: .photoLibrary)
+        })
+        
+        if selectedImage != nil {
+            alert.addAction(UIAlertAction(title: "Remove Photo", style: .destructive) { [weak self] _ in
+                self?.selectedImage = nil
+                self?.imageView.isHidden = true
+                self?.addImageButton.isHidden = false
+            })
+        }
+        
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        
+        // For iPad
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = addImageButton
+            popover.sourceRect = addImageButton.bounds
+        }
+        
+        present(alert, animated: true)
+    }
+    
+    private func presentImagePicker(sourceType: UIImagePickerController.SourceType) {
+        guard UIImagePickerController.isSourceTypeAvailable(sourceType) else {
+            showAlert(title: "Error", message: "This source type is not available on this device.")
+            return
+        }
+        
+        let picker = UIImagePickerController()
+        picker.sourceType = sourceType
+        picker.delegate = self
+        picker.allowsEditing = true
+        present(picker, animated: true)
+    }
+}
+
+// MARK: - UIImagePickerControllerDelegate
+
+extension PostItemViewController: UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
+        picker.dismiss(animated: true)
+        
+        if let editedImage = info[.editedImage] as? UIImage {
+            selectedImage = editedImage
+        } else if let originalImage = info[.originalImage] as? UIImage {
+            selectedImage = originalImage
+        }
+        
+        if selectedImage != nil {
+            imageView.image = selectedImage
+            imageView.isHidden = false
+            addImageButton.isHidden = true
+        }
+    }
+    
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        picker.dismiss(animated: true)
+    }
+}
+
+// MARK: - GMSAutocompleteViewControllerDelegate
+
+extension PostItemViewController: GMSAutocompleteViewControllerDelegate {
+    func viewController(_ viewController: GMSAutocompleteViewController, didAutocompleteWith place: GMSPlace) {
+        // Use the place name or formatted address
+        let locationName = place.name ?? place.formattedAddress ?? "Unknown Location"
+        locationTextField.text = locationName
+        selectedPlaceName = locationName
+        
+        // Store coordinates
+        let coordinate = place.coordinate
+        selectedLatitude = coordinate.latitude
+        selectedLongitude = coordinate.longitude
+        
+        print("📍 Selected location: \(locationName)")
+        print("📍 Coordinates: \(coordinate.latitude), \(coordinate.longitude)")
+        
+        dismiss(animated: true)
+    }
+    
+    func viewController(_ viewController: GMSAutocompleteViewController, didFailAutocompleteWithError error: Error) {
+        print("❌ Places Autocomplete error: \(error.localizedDescription)")
+        dismiss(animated: true)
+    }
+    
+    func wasCancelled(_ viewController: GMSAutocompleteViewController) {
+        dismiss(animated: true)
+    }
+}
+
+// MARK: - CLLocationManagerDelegate
+extension PostItemViewController: CLLocationManagerDelegate {
+    @objc private func useCurrentLocation() {
+        guard locationTextField.isEnabled else { return }
+        
+        let status = locationManager.authorizationStatus
+        
+        switch status {
+        case .notDetermined:
+            locationManager.requestWhenInUseAuthorization()
+        case .restricted, .denied:
+            showAlert(title: "Location Access Denied", 
+                     message: "Please enable location access in Settings to use this feature.")
+        case .authorizedWhenInUse, .authorizedAlways:
+            locationManager.requestLocation()
+        @unknown default:
+            break
+        }
+    }
+    
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let location = locations.first else { return }
+        
+        selectedLatitude = location.coordinate.latitude
+        selectedLongitude = location.coordinate.longitude
+        
+        // Reverse geocode to get a readable location name
+        let geocoder = CLGeocoder()
+        geocoder.reverseGeocodeLocation(location) { [weak self] placemarks, error in
+            guard let self = self else { return }
+            
+            if let error = error {
+                print("❌ Reverse geocoding error: \(error.localizedDescription)")
+                self.locationTextField.text = "Current Location (\(String(format: "%.4f", location.coordinate.latitude)), \(String(format: "%.4f", location.coordinate.longitude)))"
+                self.selectedPlaceName = "Current Location"
+                return
+            }
+            
+            if let placemark = placemarks?.first {
+                var locationParts: [String] = []
+                
+                if let name = placemark.name {
+                    locationParts.append(name)
+                }
+                if let locality = placemark.locality {
+                    locationParts.append(locality)
+                }
+                
+                let locationName = locationParts.joined(separator: ", ")
+                self.locationTextField.text = locationName.isEmpty ? "Current Location" : locationName
+                self.selectedPlaceName = self.locationTextField.text
+                
+                print("📍 Current location: \(self.locationTextField.text ?? "")")
+                print("📍 Coordinates: \(location.coordinate.latitude), \(location.coordinate.longitude)")
+            }
+        }
+    }
+    
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        print("❌ Location error: \(error.localizedDescription)")
+        showAlert(title: "Location Error", message: "Unable to get your current location. Please try again.")
+    }
+    
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        if status == .authorizedWhenInUse || status == .authorizedAlways {
+            manager.requestLocation()
+        }
     }
 }

@@ -87,7 +87,26 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let emailToUse = cachedEmail.isEmpty ? promptForEmailSync() : cachedEmail
 
         Auth.auth().signIn(withEmail: emailToUse, link: link) { [weak self] result, error in
-            if let error = error { self?.presentAlert(title: "Sign-in failed", message: error.localizedDescription); return }
+            if let error = error { 
+                print("❌ Sign-in error: \(error.localizedDescription)")
+                self?.presentAlert(title: "Sign-in failed", message: error.localizedDescription)
+                return 
+            }
+            
+            if let user = result?.user {
+                print("✅ User signed in: \(user.email ?? "unknown")")
+                print("🔑 User ID: \(user.uid)")
+                
+                // Force token refresh immediately after sign-in
+                user.getIDTokenForcingRefresh(true) { token, tokenError in
+                    if let token = token {
+                        print("✅ Token refreshed after sign-in (length: \(token.count))")
+                    } else if let tokenError = tokenError {
+                        print("❌ Token refresh failed: \(tokenError.localizedDescription)")
+                    }
+                }
+            }
+            
             if !cachedEmail.isEmpty { UserDefaults.standard.removeObject(forKey: "EmailForSignIn") }
             self?.presentAlert(title: "Signed in", message: "Welcome \(result?.user.email ?? emailToUse)!")
         }

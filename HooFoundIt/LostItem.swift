@@ -6,14 +6,37 @@
 //
 
 import Foundation
+import FirebaseFirestore
 
 struct LostItem {
     let title: String
     let description: String
     let location: String   // human-readable location text
     let date: String       // "yyyy-MM-dd"
+    let contact: String?
+    let imageURL: String?
+    let documentID: String?  // Firestore document ID
+    let latitude: Double?    // GPS latitude
+    let longitude: Double?   // GPS longitude
     
-    var id: String { "\(title)-\(location)-\(date)" }
+    init(title: String, description: String, location: String, date: String, contact: String? = nil, imageURL: String? = nil, documentID: String? = nil, latitude: Double? = nil, longitude: Double? = nil) {
+        self.title = title
+        self.description = description
+        self.location = location
+        self.date = date
+        self.contact = contact
+        self.imageURL = imageURL
+        self.documentID = documentID
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+    
+    var id: String { 
+        if let docID = documentID {
+            return docID
+        }
+        return "\(title)-\(location)-\(date)"
+    }
 }
 
 // This lets PostItemViewController tell whoever presented it
@@ -26,55 +49,84 @@ protocol PostItemViewControllerDelegate: AnyObject {
 class LostItemsManager {
     static let shared = LostItemsManager()
     
-    private let dummyItems = [
-        LostItem(title: "iPhone 15 Pro",
-                 description: "Lost near Alderman Library. Black case with UVA sticker.",
-                 location: "Alderman Library",
-                 date: "2024-12-18"),
-        LostItem(title: "MacBook Air",
-                 description: "Silver MacBook Air with stickers on the back. Last seen in Clemons.",
-                 location: "Clemons Library",
-                 date: "2024-12-17"),
-        LostItem(title: "AirPods Pro",
-                 description: "White AirPods Pro in black case. Lost during basketball game.",
-                 location: "Mem Gym",
-                 date: "2024-12-16"),
-        LostItem(title: "UVA Hoodie",
-                 description: "Navy blue UVA hoodie with orange lettering. Size L.",
-                 location: "Newcomb Hall",
-                 date: "2024-12-15"),
-        LostItem(title: "Water Bottle",
-                 description: "Hydro Flask water bottle, navy blue with UVA logo.",
-                 location: "Clark Hall",
-                 date: "2024-12-14"),
-        LostItem(title: "Textbook",
-                 description: "Calculus textbook by Stewart. 8th edition.",
-                 location: "Chemistry Building",
-                 date: "2024-12-13"),
-        LostItem(title: "Keys",
-                 description: "Keychain with UVA lanyard and 3 keys. Car key fob included.",
-                 location: "Rice Hall",
-                 date: "2024-12-12"),
-        LostItem(title: "Wallet",
-                 description: "Brown leather wallet with student ID and credit cards.",
-                 location: "Scott Stadium",
-                 date: "2024-12-11")
-    ]
-    
-    private var postedItems: [LostItem] = []
+    private let db = Firestore.firestore()
+    private var listener: ListenerRegistration?
+    private var fetchedItems: [LostItem] = []
     
     var allItems: [LostItem] {
-        dummyItems + postedItems
+        return fetchedItems
+    }
+    
+    private init() {
+        // Start listening to Firestore on initialization
+        startListening()
+    }
+    
+    deinit {
+        listener?.remove()
+    }
+    
+    func startListening() {
+        print("👂 Starting Firestore listener for lost items...")
+        
+        listener = db.collection("lostItems")
+            .order(by: "timestamp", descending: true)
+            .addSnapshotListener { [weak self] snapshot, error in
+                guard let self = self else { return }
+                
+                if let error = error {
+                    print("❌ Error fetching items: \(error.localizedDescription)")
+                    return
+                }
+                
+                guard let documents = snapshot?.documents else {
+                    print("⚠️ No documents found")
+                    return
+                }
+                
+                print("📦 Fetched \(documents.count) items from Firestore")
+                
+                self.fetchedItems = documents.compactMap { doc -> LostItem? in
+                    let data = doc.data()
+                    
+                    guard let title = data["title"] as? String,
+                          let description = data["description"] as? String,
+                          let location = data["location"] as? String,
+                          let date = data["date"] as? String else {
+                        print("⚠️ Skipping document \(doc.documentID) - missing required fields")
+                        return nil
+                    }
+                    
+                    let contact = data["contact"] as? String
+                    let imageURL = data["imageURL"] as? String
+                    let latitude = data["latitude"] as? Double
+                    let longitude = data["longitude"] as? Double
+                    
+                    return LostItem(
+                        title: title,
+                        description: description,
+                        location: location,
+                        date: date,
+                        contact: contact,
+                        imageURL: imageURL,
+                        documentID: doc.documentID,
+                        latitude: latitude,
+                        longitude: longitude
+                    )
+                }
+                
+                print("✅ Parsed \(self.fetchedItems.count) valid items")
+                
+                // Notify listeners that data has updated
+                NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
+            }
     }
     
     func addItem(_ item: LostItem) {
-        print("➕ Manager: Adding item '\(item.title)' to posted items")
-        postedItems.append(item)
-        print("➕ Manager: Total items now: \(allItems.count)")
-        NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
+        // This is called when an item is posted
+        // We don't need to manually add it since the Firestore listener will pick it up
+        print("➕ Item posted, Firestore listener will update automatically")
     }
-    
-    private init() {}
 }
 
 extension Notification.Name {

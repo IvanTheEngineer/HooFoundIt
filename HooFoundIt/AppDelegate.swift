@@ -7,7 +7,8 @@
 
 import UIKit
 import FirebaseCore
-import GoogleMaps     // ✅ make sure this import is here
+import GoogleMaps
+import GooglePlaces
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -19,9 +20,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         // Initialize Google Maps SDK
         GMSServices.provideAPIKey("YOUR_GOOGLE_API_KEY_HERE")
-
-        // If you plan to use the Places SDK too, you can reuse the same key:
-        // GMSPlacesClient.provideAPIKey("YOUR_GOOGLE_MAPS_API_KEY_HERE")
+        
+        // Initialize Google Places SDK
+        GMSPlacesClient.provideAPIKey("YOUR_GOOGLE_API_KEY_HERE")
 
         return true
     }

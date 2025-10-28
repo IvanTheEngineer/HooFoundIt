@@ -8,15 +8,28 @@ import UIKit
 final class ListViewController: UIViewController {
 
     private let tableView = UITableView()
-    private var items: [LostItem] = []
+    private let searchBar = UISearchBar()
+    private var allItems: [LostItem] = []
+    private var filteredItems: [LostItem] = []
     private let refreshControl = UIRefreshControl()
+    
+    private enum SortOption {
+        case dateNewest
+        case dateOldest
+        case titleAZ
+        case titleZA
+    }
+    
+    private var currentSort: SortOption = .dateNewest
 
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Lost Items"
         view.backgroundColor = .systemBackground
         
+        setupSearchBar()
         setupTableView()
+        setupNavigationBar()
         loadItems()
         
         // Listen for updates
@@ -37,6 +50,34 @@ final class ListViewController: UIViewController {
             self.loadItems()
         }
     }
+    
+    private func setupNavigationBar() {
+        // Sort button
+        let sortButton = UIBarButtonItem(
+            image: UIImage(systemName: "arrow.up.arrow.down"),
+            style: .plain,
+            target: self,
+            action: #selector(showSortOptions)
+        )
+        
+        // Filter button
+        let filterButton = UIBarButtonItem(
+            image: UIImage(systemName: "line.3.horizontal.decrease.circle"),
+            style: .plain,
+            target: self,
+            action: #selector(showFilterOptions)
+        )
+        
+        navigationItem.rightBarButtonItems = [sortButton, filterButton]
+    }
+    
+    private func setupSearchBar() {
+        searchBar.placeholder = "Search items..."
+        searchBar.delegate = self
+        searchBar.translatesAutoresizingMaskIntoConstraints = false
+        searchBar.searchBarStyle = .minimal
+        view.addSubview(searchBar)
+    }
 
     private func setupTableView() {
         tableView.translatesAutoresizingMaskIntoConstraints = false
@@ -52,7 +93,11 @@ final class ListViewController: UIViewController {
         tableView.refreshControl = refreshControl
         
         NSLayoutConstraint.activate([
-            tableView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            searchBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            searchBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            searchBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            
+            tableView.topAnchor.constraint(equalTo: searchBar.bottomAnchor),
             tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
@@ -60,25 +105,181 @@ final class ListViewController: UIViewController {
     }
     
     private func loadItems() {
-        items = LostItemsManager.shared.allItems
-        tableView.reloadData()
+        allItems = LostItemsManager.shared.allItems
+        applySortAndFilter()
         refreshControl.endRefreshing()
     }
     
+    private func applySortAndFilter() {
+        filteredItems = allItems
+        
+        // Apply search filter if there's text in search bar
+        if let searchText = searchBar.text, !searchText.isEmpty {
+            filteredItems = filteredItems.filter { item in
+                item.title.localizedCaseInsensitiveContains(searchText) ||
+                item.description.localizedCaseInsensitiveContains(searchText) ||
+                item.location.localizedCaseInsensitiveContains(searchText)
+            }
+        }
+        
+        // Apply sort
+        sortItems()
+        
+        tableView.reloadData()
+    }
+    
+    private func sortItems() {
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateFormat = "yyyy-MM-dd"
+        
+        switch currentSort {
+        case .dateNewest:
+            filteredItems.sort { item1, item2 in
+                guard let date1 = dateFormatter.date(from: item1.date),
+                      let date2 = dateFormatter.date(from: item2.date) else {
+                    return false
+                }
+                return date1 > date2
+            }
+        case .dateOldest:
+            filteredItems.sort { item1, item2 in
+                guard let date1 = dateFormatter.date(from: item1.date),
+                      let date2 = dateFormatter.date(from: item2.date) else {
+                    return false
+                }
+                return date1 < date2
+            }
+        case .titleAZ:
+            filteredItems.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .titleZA:
+            filteredItems.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedDescending }
+        }
+    }
+    
+    @objc private func showSortOptions() {
+        let alert = UIAlertController(title: "Sort By", message: nil, preferredStyle: .actionSheet)
+        
+        alert.addAction(UIAlertAction(title: "Date (Newest First)", style: .default) { [weak self] _ in
+            self?.currentSort = .dateNewest
+            self?.applySortAndFilter()
+        })
+        
+        alert.addAction(UIAlertAction(title: "Date (Oldest First)", style: .default) { [weak self] _ in
+            self?.currentSort = .dateOldest
+            self?.applySortAndFilter()
+        })
+        
+        alert.addAction(UIAlertAction(title: "Title (A-Z)", style: .default) { [weak self] _ in
+            self?.currentSort = .titleAZ
+            self?.applySortAndFilter()
+        })
+        
+        alert.addAction(UIAlertAction(title: "Title (Z-A)", style: .default) { [weak self] _ in
+            self?.currentSort = .titleZA
+            self?.applySortAndFilter()
+        })
+        
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        
+        if let popover = alert.popoverPresentationController {
+            popover.barButtonItem = navigationItem.rightBarButtonItems?.first
+        }
+        
+        present(alert, animated: true)
+    }
+    
+    @objc private func showFilterOptions() {
+        let alert = UIAlertController(title: "Filter Items", message: "Choose a filter", preferredStyle: .actionSheet)
+        
+        alert.addAction(UIAlertAction(title: "Show All", style: .default) { [weak self] _ in
+            self?.applyFilter(nil)
+        })
+        
+        alert.addAction(UIAlertAction(title: "This Week", style: .default) { [weak self] _ in
+            self?.applyFilter(.thisWeek)
+        })
+        
+        alert.addAction(UIAlertAction(title: "This Month", style: .default) { [weak self] _ in
+            self?.applyFilter(.thisMonth)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Has Image", style: .default) { [weak self] _ in
+            self?.applyFilter(.hasImage)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        
+        if let popover = alert.popoverPresentationController {
+            popover.barButtonItem = navigationItem.rightBarButtonItems?.last
+        }
+        
+        present(alert, animated: true)
+    }
+    
+    private enum FilterType {
+        case thisWeek
+        case thisMonth
+        case hasImage
+    }
+    
+    private func applyFilter(_ filter: FilterType?) {
+        guard let filter = filter else {
+            applySortAndFilter()
+            return
+        }
+        
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateFormat = "yyyy-MM-dd"
+        let now = Date()
+        
+        allItems = LostItemsManager.shared.allItems.filter { item in
+            switch filter {
+            case .thisWeek:
+                guard let itemDate = dateFormatter.date(from: item.date) else { return false }
+                let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: now)!
+                return itemDate >= weekAgo
+                
+            case .thisMonth:
+                guard let itemDate = dateFormatter.date(from: item.date) else { return false }
+                let monthAgo = Calendar.current.date(byAdding: .month, value: -1, to: now)!
+                return itemDate >= monthAgo
+                
+            case .hasImage:
+                return item.imageURL != nil
+            }
+        }
+        
+        applySortAndFilter()
+    }
+    
     @objc private func refreshItems() {
+        // The Firestore listener will automatically update,
+        // but we can manually trigger a refresh of the UI
+        print("🔄 Manual refresh triggered")
         loadItems()
+    }
+}
+
+// MARK: - UISearchBarDelegate
+extension ListViewController: UISearchBarDelegate {
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+        applySortAndFilter()
+    }
+    
+    func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
+        searchBar.resignFirstResponder()
     }
 }
 
 // MARK: - UITableViewDataSource
 extension ListViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        items.count
+        filteredItems.count
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "LostItemCell", for: indexPath) as! LostItemCell
-        cell.configure(with: items[indexPath.row])
+        cell.configure(with: filteredItems[indexPath.row])
         return cell
     }
 }
@@ -87,7 +288,7 @@ extension ListViewController: UITableViewDataSource {
 extension ListViewController: UITableViewDelegate {
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        let item = items[indexPath.row]
+        let item = filteredItems[indexPath.row]
         showItemDetail(item)
     }
     
@@ -109,6 +310,7 @@ final class LostItemCell: UITableViewCell {
     private let dateLabel = UILabel()
     private let descriptionLabel = UILabel()
     private let containerView = UIView()
+    private let itemImageView = UIImageView()
     
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -139,7 +341,13 @@ final class LostItemCell: UITableViewCell {
         descriptionLabel.textColor = .secondaryLabel
         descriptionLabel.numberOfLines = 2
         
-        [titleLabel, locationLabel, dateLabel, descriptionLabel].forEach {
+        itemImageView.contentMode = .scaleAspectFill
+        itemImageView.clipsToBounds = true
+        itemImageView.layer.cornerRadius = 8
+        itemImageView.backgroundColor = .tertiarySystemBackground
+        itemImageView.isHidden = true
+        
+        [titleLabel, locationLabel, dateLabel, descriptionLabel, itemImageView].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             containerView.addSubview($0)
         }
@@ -150,7 +358,12 @@ final class LostItemCell: UITableViewCell {
             containerView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
             containerView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -8),
             
-            titleLabel.topAnchor.constraint(equalTo: containerView.topAnchor, constant: 12),
+            itemImageView.topAnchor.constraint(equalTo: containerView.topAnchor, constant: 12),
+            itemImageView.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
+            itemImageView.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
+            itemImageView.heightAnchor.constraint(equalToConstant: 150),
+            
+            titleLabel.topAnchor.constraint(greaterThanOrEqualTo: itemImageView.bottomAnchor, constant: 12),
             titleLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
             titleLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
             
@@ -172,5 +385,26 @@ final class LostItemCell: UITableViewCell {
         locationLabel.text = "📍 \(item.location)"
         dateLabel.text = item.date
         descriptionLabel.text = item.description
+        
+        // Handle image
+        if let imageURL = item.imageURL, let url = URL(string: imageURL) {
+            itemImageView.isHidden = false
+            itemImageView.constraints.first(where: { $0.firstAttribute == .height })?.constant = 150
+            // Load image asynchronously
+            URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
+                guard let self = self,
+                      let data = data,
+                      let image = UIImage(data: data),
+                      error == nil else { return }
+                
+                DispatchQueue.main.async {
+                    self.itemImageView.image = image
+                }
+            }.resume()
+        } else {
+            itemImageView.isHidden = true
+            itemImageView.image = nil
+            itemImageView.constraints.first(where: { $0.firstAttribute == .height })?.constant = 0
+        }
     }
 }
