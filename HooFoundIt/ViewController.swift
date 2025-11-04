@@ -15,7 +15,6 @@ final class ProfileViewController: UIViewController {
     private let emailLabel = UILabel()
     private let loginButton = UIButton(type: .system)
     private let logoImageView = UIImageView()
-    private let titleLabel = UILabel()
     private var authListener: AuthStateDidChangeListenerHandle?
     private let emailCacheKey = "EmailForSignIn"
     
@@ -46,22 +45,15 @@ final class ProfileViewController: UIViewController {
         containerView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(containerView)
         
-        // Setup title label
-        titleLabel.text = "HooFoundIt"
-        titleLabel.font = UIFont(name: "MarkerFelt-Wide", size: 44) ?? .systemFont(ofSize: 44, weight: .bold)
-        titleLabel.textColor = .systemOrange
-        titleLabel.textAlignment = .center
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        
-        // Setup logo image view with modern styling
-        logoImageView.image = UIImage(named: "uva logo")
+        // Setup new HooFoundIt logo (replaces title + old UVA logo)
+        logoImageView.image = UIImage(named: "homelogo")
         logoImageView.contentMode = .scaleAspectFit
         logoImageView.translatesAutoresizingMaskIntoConstraints = false
         
         // Add subtle shadow to logo
         logoImageView.layer.shadowColor = UIColor.black.cgColor
-        logoImageView.layer.shadowOpacity = 0.2
-        logoImageView.layer.shadowRadius = 10
+        logoImageView.layer.shadowOpacity = 0.3
+        logoImageView.layer.shadowRadius = 12
         logoImageView.layer.shadowOffset = CGSize(width: 0, height: 4)
         
         // Setup email label with modern styling
@@ -90,7 +82,6 @@ final class ProfileViewController: UIViewController {
         loginButton.addTarget(self, action: #selector(buttonPressed(_:)), for: [.touchDown, .touchDragEnter])
         loginButton.addTarget(self, action: #selector(buttonReleased(_:)), for: [.touchUpInside, .touchUpOutside, .touchDragExit, .touchCancel])
 
-        containerView.addSubview(titleLabel)
         containerView.addSubview(logoImageView)
         containerView.addSubview(emailLabel)
         containerView.addSubview(loginButton)
@@ -120,16 +111,13 @@ final class ProfileViewController: UIViewController {
             containerView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             containerView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             
-            titleLabel.topAnchor.constraint(equalTo: containerView.topAnchor, constant: 20),
-            titleLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 24),
-            titleLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -24),
-            
-            logoImageView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 15),
+            logoImageView.topAnchor.constraint(equalTo: containerView.topAnchor, constant: 30),
             logoImageView.centerXAnchor.constraint(equalTo: containerView.centerXAnchor),
-            logoImageView.widthAnchor.constraint(equalToConstant: 140),
-            logoImageView.heightAnchor.constraint(equalToConstant: 120),
+            logoImageView.leadingAnchor.constraint(greaterThanOrEqualTo: containerView.leadingAnchor, constant: 40),
+            logoImageView.trailingAnchor.constraint(lessThanOrEqualTo: containerView.trailingAnchor, constant: -40),
+            logoImageView.heightAnchor.constraint(equalToConstant: 200),
 
-            emailLabel.topAnchor.constraint(equalTo: logoImageView.bottomAnchor, constant: 20),
+            emailLabel.topAnchor.constraint(equalTo: logoImageView.bottomAnchor, constant: 30),
             emailLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 24),
             emailLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -24),
 

@@ -14,7 +14,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = (scene as? UIWindowScene) else { return }
         
-        window = UIWindow(windowScene: windowScene)
+    window = UIWindow(windowScene: windowScene)
+    // Match launch screen background to avoid flash of black during startup
+    let brandBackground = UIColor(red: 0.1075529826, green: 0.1317990494, blue: 0.3214904323, alpha: 1)
+    window?.backgroundColor = brandBackground
         
         // Create the tab bar controller
         let tabBarController = UITabBarController()
@@ -49,6 +52,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             tabBarController.tabBar.scrollEdgeAppearance = appearance
         }
         
+        // Ensure initial view matches launch screen for a seamless transition
+        tabBarController.view.backgroundColor = brandBackground
+
         // Set view controllers
         tabBarController.viewControllers = [profileNav, postNav, listNav, mapNav, claimsNav]
         
