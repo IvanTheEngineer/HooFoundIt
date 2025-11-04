@@ -36,6 +36,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let mapNav = UINavigationController(rootViewController: mapVC)
         mapNav.tabBarItem = UITabBarItem(title: "Map", image: UIImage(systemName: "map"), tag: 3)
         
+        let claimsVC = ClaimsViewController()
+        let claimsNav = UINavigationController(rootViewController: claimsVC)
+        claimsNav.tabBarItem = UITabBarItem(title: "Claims", image: UIImage(systemName: "hand.raised"), tag: 4)
+        
         // Configure tab bar appearance
         if #available(iOS 15.0, *) {
             let appearance = UITabBarAppearance()
@@ -46,7 +50,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         
         // Set view controllers
-        tabBarController.viewControllers = [profileNav, postNav, listNav, mapNav]
+        tabBarController.viewControllers = [profileNav, postNav, listNav, mapNav, claimsNav]
         
         // Set delegate after map is created
         postVC.delegate = mapVC

@@ -4,6 +4,8 @@
 //
 
 import UIKit
+import FirebaseAuth
+import FirebaseFirestore
 
 final class ListViewController: UIViewController {
 
@@ -207,6 +209,18 @@ final class ListViewController: UIViewController {
             self?.applyFilter(.hasImage)
         })
         
+        alert.addAction(UIAlertAction(title: "Unclaimed", style: .default) { [weak self] _ in
+            self?.applyFilter(.unclaimed)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Pending", style: .default) { [weak self] _ in
+            self?.applyFilter(.pending)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Claimed", style: .default) { [weak self] _ in
+            self?.applyFilter(.claimed)
+        })
+        
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         
         if let popover = alert.popoverPresentationController {
@@ -220,6 +234,9 @@ final class ListViewController: UIViewController {
         case thisWeek
         case thisMonth
         case hasImage
+        case unclaimed
+        case pending
+        case claimed
     }
     
     private func applyFilter(_ filter: FilterType?) {
@@ -245,7 +262,16 @@ final class ListViewController: UIViewController {
                 return itemDate >= monthAgo
                 
             case .hasImage:
-                return item.imageURL != nil
+                return item.previewImageURL != nil
+                
+            case .unclaimed:
+                return item.claimStatus == .unclaimed
+                
+            case .pending:
+                return item.claimStatus == .pending
+                
+            case .claimed:
+                return item.claimStatus == .claimed
             }
         }
         
@@ -293,11 +319,56 @@ extension ListViewController: UITableViewDelegate {
     }
     
     private func showItemDetail(_ item: LostItem) {
-        let alert = UIAlertController(
-            title: item.title,
-            message: "Location: \(item.location)\nDate: \(item.date)\n\n\(item.description)",
-            preferredStyle: .alert
-        )
+        let detailVC = ItemDetailViewController(item: item)
+        navigationController?.pushViewController(detailVC, animated: true)
+    }
+    
+    private func submitClaim(for item: LostItem) {
+        guard let currentUserEmail = Auth.auth().currentUser?.email,
+              let posterEmail = item.posterEmail,
+              let itemID = item.documentID else {
+            showAlert(title: "Error", message: "Unable to submit claim. Please try again.")
+            return
+        }
+        
+        let db = Firestore.firestore()
+        
+        // Create claim request
+        let claimData: [String: Any] = [
+            "itemID": itemID,
+            "itemTitle": item.title,
+            "claimerEmail": currentUserEmail,
+            "posterEmail": posterEmail,
+            "status": "pending",
+            "timestamp": FieldValue.serverTimestamp()
+        ]
+        
+        db.collection("claimRequests").addDocument(data: claimData) { [weak self] error in
+            if let error = error {
+                print("❌ Error submitting claim: \(error.localizedDescription)")
+                self?.showAlert(title: "Error", message: "Failed to submit claim. Please try again.")
+                return
+            }
+            
+            // Update item status to pending
+            db.collection("lostItems").document(itemID).updateData([
+                "claimStatus": ClaimStatus.pending.rawValue
+            ]) { error in
+                if let error = error {
+                    print("❌ Error updating item status: \(error.localizedDescription)")
+                }
+                
+                print("✅ Claim submitted successfully")
+                self?.showAlert(title: "Success", message: "Your claim has been submitted!")
+                
+                // Refresh items
+                NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
+            }
+        }
+    }
+    
+    private func showAlert(title: String, message: String) {
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         present(alert, animated: true)
     }
@@ -306,9 +377,11 @@ extension ListViewController: UITableViewDelegate {
 // MARK: - Custom Cell
 final class LostItemCell: UITableViewCell {
     private let titleLabel = UILabel()
+    private let verifiedBadge = UIButton(type: .system)
     private let locationLabel = UILabel()
     private let dateLabel = UILabel()
     private let descriptionLabel = UILabel()
+    private let statusLabel = UILabel()
     private let containerView = UIView()
     private let itemImageView = UIImageView()
     
@@ -331,11 +404,22 @@ final class LostItemCell: UITableViewCell {
         titleLabel.textColor = .label
         titleLabel.numberOfLines = 1
         
+        verifiedBadge.setTitle("✓", for: .normal)
+        verifiedBadge.titleLabel?.font = .systemFont(ofSize: 16, weight: .bold)
+        verifiedBadge.setTitleColor(.systemBlue, for: .normal)
+        verifiedBadge.backgroundColor = .systemBlue.withAlphaComponent(0.15)
+        verifiedBadge.layer.cornerRadius = 10
+        verifiedBadge.isHidden = true
+        verifiedBadge.addTarget(self, action: #selector(verifiedBadgeTapped), for: .touchUpInside)
+        
         locationLabel.font = .systemFont(ofSize: 15, weight: .medium)
         locationLabel.textColor = .systemOrange
         
         dateLabel.font = .systemFont(ofSize: 14)
         dateLabel.textColor = .secondaryLabel
+        
+        statusLabel.font = .systemFont(ofSize: 14, weight: .medium)
+        statusLabel.textColor = .systemGray
         
         descriptionLabel.font = .systemFont(ofSize: 15)
         descriptionLabel.textColor = .secondaryLabel
@@ -347,7 +431,7 @@ final class LostItemCell: UITableViewCell {
         itemImageView.backgroundColor = .tertiarySystemBackground
         itemImageView.isHidden = true
         
-        [titleLabel, locationLabel, dateLabel, descriptionLabel, itemImageView].forEach {
+        [titleLabel, verifiedBadge, locationLabel, dateLabel, statusLabel, descriptionLabel, itemImageView].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             containerView.addSubview($0)
         }
@@ -365,7 +449,12 @@ final class LostItemCell: UITableViewCell {
             
             titleLabel.topAnchor.constraint(greaterThanOrEqualTo: itemImageView.bottomAnchor, constant: 12),
             titleLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
-            titleLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
+            titleLabel.trailingAnchor.constraint(equalTo: verifiedBadge.leadingAnchor, constant: -8),
+            
+            verifiedBadge.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
+            verifiedBadge.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
+            verifiedBadge.widthAnchor.constraint(equalToConstant: 24),
+            verifiedBadge.heightAnchor.constraint(equalToConstant: 24),
             
             locationLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 6),
             locationLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
@@ -373,11 +462,29 @@ final class LostItemCell: UITableViewCell {
             dateLabel.centerYAnchor.constraint(equalTo: locationLabel.centerYAnchor),
             dateLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
             
-            descriptionLabel.topAnchor.constraint(equalTo: locationLabel.bottomAnchor, constant: 8),
+            statusLabel.topAnchor.constraint(equalTo: locationLabel.bottomAnchor, constant: 6),
+            statusLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
+            statusLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
+            
+            descriptionLabel.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 8),
             descriptionLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
             descriptionLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
             descriptionLabel.bottomAnchor.constraint(equalTo: containerView.bottomAnchor, constant: -12)
         ])
+    }
+    
+    @objc private func verifiedBadgeTapped() {
+        let alert = UIAlertController(
+            title: "Verified User",
+            message: "This post was made by a verified UVA faculty, staff, or student.",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        
+        // Find the view controller to present the alert
+        if let viewController = self.window?.rootViewController {
+            viewController.present(alert, animated: true)
+        }
     }
     
     func configure(with item: LostItem) {
@@ -386,8 +493,27 @@ final class LostItemCell: UITableViewCell {
         dateLabel.text = item.date
         descriptionLabel.text = item.description
         
-        // Handle image
-        if let imageURL = item.imageURL, let url = URL(string: imageURL) {
+        // Show verified badge
+        verifiedBadge.isHidden = !item.isVerifiedUVA
+        
+        // Show claim status with icon
+        switch item.claimStatus {
+        case .unclaimed:
+            statusLabel.text = "🔓 Unclaimed"
+            statusLabel.textColor = .systemGreen
+            containerView.alpha = 1.0
+        case .pending:
+            statusLabel.text = "⏱ Pending Claim"
+            statusLabel.textColor = .systemYellow
+            containerView.alpha = 1.0
+        case .claimed:
+            statusLabel.text = "✓ Claimed"
+            statusLabel.textColor = .systemGray
+            containerView.alpha = 0.6
+        }
+        
+        // Handle image - use preview image
+        if let imageURL = item.previewImageURL, let url = URL(string: imageURL) {
             itemImageView.isHidden = false
             itemImageView.constraints.first(where: { $0.firstAttribute == .height })?.constant = 150
             // Load image asynchronously

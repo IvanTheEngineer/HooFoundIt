@@ -11,7 +11,7 @@ import UIKit
 import GoogleMaps
 import CoreLocation
 import FirebaseAuth
-// import FirebaseFirestore   // <-- uncomment when switching to Firestore
+import FirebaseFirestore
 
 final class MapViewController: UIViewController {
 
@@ -137,6 +137,18 @@ final class MapViewController: UIViewController {
             self?.applyFilter(.hasImage)
         })
         
+        alert.addAction(UIAlertAction(title: "Unclaimed", style: .default) { [weak self] _ in
+            self?.applyFilter(.unclaimed)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Pending", style: .default) { [weak self] _ in
+            self?.applyFilter(.pending)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Claimed", style: .default) { [weak self] _ in
+            self?.applyFilter(.claimed)
+        })
+        
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         
         if let popover = alert.popoverPresentationController {
@@ -150,6 +162,9 @@ final class MapViewController: UIViewController {
         case thisWeek
         case thisMonth
         case hasImage
+        case unclaimed
+        case pending
+        case claimed
     }
     
     private func applyFilter(_ filter: FilterType?) {
@@ -178,7 +193,16 @@ final class MapViewController: UIViewController {
                 return itemDate >= monthAgo
                 
             case .hasImage:
-                return item.imageURL != nil
+                return item.previewImageURL != nil
+                
+            case .unclaimed:
+                return item.claimStatus == .unclaimed
+                
+            case .pending:
+                return item.claimStatus == .pending
+                
+            case .claimed:
+                return item.claimStatus == .claimed
             }
         }
         
@@ -377,6 +401,11 @@ extension MapViewController: GMSMapViewDelegate {
         infoView.layer.shadowOpacity = 0.3
         infoView.translatesAutoresizingMaskIntoConstraints = false
         
+        // Apply opacity for claimed items
+        if item.claimStatus == .claimed {
+            infoView.alpha = 0.7
+        }
+        
         // Image view
         let imageView = UIImageView()
         imageView.contentMode = .scaleAspectFill
@@ -385,8 +414,8 @@ extension MapViewController: GMSMapViewDelegate {
         imageView.backgroundColor = .systemGray6
         imageView.translatesAutoresizingMaskIntoConstraints = false
         
-        // Load image if available
-        if let imageURL = item.imageURL, let url = URL(string: imageURL) {
+        // Load image if available - use preview image
+        if let imageURL = item.previewImageURL, let url = URL(string: imageURL) {
             URLSession.shared.dataTask(with: url) { data, _, _ in
                 if let data = data, let image = UIImage(data: data) {
                     DispatchQueue.main.async {
@@ -399,12 +428,50 @@ extension MapViewController: GMSMapViewDelegate {
             imageView.tintColor = .systemGray3
         }
         
-        // Title label
+        // Title label with verified badge
+        let titleStackView = UIStackView()
+        titleStackView.axis = .horizontal
+        titleStackView.spacing = 8
+        titleStackView.alignment = .center
+        titleStackView.translatesAutoresizingMaskIntoConstraints = false
+        
         let titleLabel = UILabel()
         titleLabel.text = item.title
         titleLabel.font = .systemFont(ofSize: 18, weight: .bold)
         titleLabel.numberOfLines = 2
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        
+        titleStackView.addArrangedSubview(titleLabel)
+        
+        // Verified badge
+        if item.isVerifiedUVA {
+            let verifiedBadge = UIButton(type: .system)
+            verifiedBadge.setTitle("✓", for: .normal)
+            verifiedBadge.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
+            verifiedBadge.setTitleColor(.systemBlue, for: .normal)
+            verifiedBadge.backgroundColor = .systemBlue.withAlphaComponent(0.15)
+            verifiedBadge.layer.cornerRadius = 10
+            verifiedBadge.widthAnchor.constraint(equalToConstant: 24).isActive = true
+            verifiedBadge.heightAnchor.constraint(equalToConstant: 24).isActive = true
+            verifiedBadge.addTarget(self, action: #selector(showVerifiedMessage), for: .touchUpInside)
+            titleStackView.addArrangedSubview(verifiedBadge)
+        }
+        
+        // Claim status label
+        let statusLabel = UILabel()
+        statusLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        
+        switch item.claimStatus {
+        case .unclaimed:
+            statusLabel.text = "🔓 Unclaimed"
+            statusLabel.textColor = .systemGreen
+        case .pending:
+            statusLabel.text = "⏱ Pending Claim"
+            statusLabel.textColor = .systemYellow
+        case .claimed:
+            statusLabel.text = "✓ Claimed"
+            statusLabel.textColor = .systemGray
+        }
         
         // Description label
         let descLabel = UILabel()
@@ -428,6 +495,17 @@ extension MapViewController: GMSMapViewDelegate {
         dateLabel.textColor = .systemGray
         dateLabel.translatesAutoresizingMaskIntoConstraints = false
         
+        // View Details button
+        let viewDetailsButton = UIButton(type: .system)
+        viewDetailsButton.setTitle("View Full Details", for: .normal)
+        viewDetailsButton.backgroundColor = .systemBlue
+        viewDetailsButton.setTitleColor(.white, for: .normal)
+        viewDetailsButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        viewDetailsButton.layer.cornerRadius = 8
+        viewDetailsButton.translatesAutoresizingMaskIntoConstraints = false
+        viewDetailsButton.addTarget(self, action: #selector(viewDetailsButtonTapped), for: .touchUpInside)
+        viewDetailsButton.tag = item.documentID?.hashValue ?? 0
+        
         // Close button
         let closeButton = UIButton(type: .system)
         closeButton.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
@@ -437,15 +515,17 @@ extension MapViewController: GMSMapViewDelegate {
         
         // Add to view hierarchy
         infoView.addSubview(imageView)
-        infoView.addSubview(titleLabel)
+        infoView.addSubview(titleStackView)
+        infoView.addSubview(statusLabel)
         infoView.addSubview(descLabel)
         infoView.addSubview(locationLabel)
         infoView.addSubview(dateLabel)
         infoView.addSubview(closeButton)
+        infoView.addSubview(viewDetailsButton)
         
         view.addSubview(infoView)
         
-        NSLayoutConstraint.activate([
+        var constraints = [
             infoView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             infoView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
             infoView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
@@ -461,11 +541,15 @@ extension MapViewController: GMSMapViewDelegate {
             closeButton.widthAnchor.constraint(equalToConstant: 28),
             closeButton.heightAnchor.constraint(equalToConstant: 28),
             
-            titleLabel.topAnchor.constraint(equalTo: infoView.topAnchor, constant: 12),
-            titleLabel.leadingAnchor.constraint(equalTo: imageView.trailingAnchor, constant: 12),
-            titleLabel.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -8),
+            titleStackView.topAnchor.constraint(equalTo: infoView.topAnchor, constant: 12),
+            titleStackView.leadingAnchor.constraint(equalTo: imageView.trailingAnchor, constant: 12),
+            titleStackView.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -8),
             
-            descLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
+            statusLabel.topAnchor.constraint(equalTo: titleStackView.bottomAnchor, constant: 4),
+            statusLabel.leadingAnchor.constraint(equalTo: imageView.trailingAnchor, constant: 12),
+            statusLabel.trailingAnchor.constraint(equalTo: infoView.trailingAnchor, constant: -12),
+            
+            descLabel.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 4),
             descLabel.leadingAnchor.constraint(equalTo: imageView.trailingAnchor, constant: 12),
             descLabel.trailingAnchor.constraint(equalTo: infoView.trailingAnchor, constant: -12),
             
@@ -474,22 +558,106 @@ extension MapViewController: GMSMapViewDelegate {
             
             dateLabel.topAnchor.constraint(equalTo: locationLabel.bottomAnchor, constant: 4),
             dateLabel.leadingAnchor.constraint(equalTo: infoView.leadingAnchor, constant: 12),
-            dateLabel.bottomAnchor.constraint(equalTo: infoView.bottomAnchor, constant: -12)
-        ])
+            
+            viewDetailsButton.topAnchor.constraint(equalTo: dateLabel.bottomAnchor, constant: 12),
+            viewDetailsButton.leadingAnchor.constraint(equalTo: infoView.leadingAnchor, constant: 12),
+            viewDetailsButton.trailingAnchor.constraint(equalTo: infoView.trailingAnchor, constant: -12),
+            viewDetailsButton.heightAnchor.constraint(equalToConstant: 40),
+            viewDetailsButton.bottomAnchor.constraint(equalTo: infoView.bottomAnchor, constant: -12)
+        ]
         
-        // Tag for later removal
+        NSLayoutConstraint.activate(constraints)
+        
+        // Tag for later removal and store item reference
         infoView.tag = 9999
+        infoView.accessibilityLabel = item.documentID
         
         // Animate in
-        infoView.alpha = 0
+        let initialAlpha = item.claimStatus == .claimed ? 0.0 : 0.0
+        let finalAlpha = item.claimStatus == .claimed ? 0.7 : 1.0
+        infoView.alpha = initialAlpha
         infoView.transform = CGAffineTransform(translationX: 0, y: 50)
         UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0.5, options: .curveEaseOut) {
-            infoView.alpha = 1
+            infoView.alpha = finalAlpha
             infoView.transform = .identity
         }
         
         // Center map on marker
         mapView.animate(toLocation: position)
+    }
+    
+    @objc private func showVerifiedMessage() {
+        let alert = UIAlertController(
+            title: "Verified User",
+            message: "This post was made by a verified UVA faculty, staff, or student.",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
+    }
+    
+    @objc private func viewDetailsButtonTapped(_ sender: UIButton) {
+        // Find the info window and get the item ID
+        guard let infoView = view.viewWithTag(9999),
+              let itemID = infoView.accessibilityLabel,
+              let item = allItems.first(where: { $0.documentID == itemID }) else {
+            return
+        }
+        
+        closeInfoWindow()
+        let detailVC = ItemDetailViewController(item: item)
+        navigationController?.pushViewController(detailVC, animated: true)
+    }
+    
+    private func submitClaim(for item: LostItem) {
+        guard let currentUserEmail = Auth.auth().currentUser?.email,
+              let posterEmail = item.posterEmail,
+              let itemID = item.documentID else {
+            showAlert(title: "Error", message: "Unable to submit claim. Please try again.")
+            return
+        }
+        
+        let db = Firestore.firestore()
+        
+        // Create claim request
+        let claimData: [String: Any] = [
+            "itemID": itemID,
+            "itemTitle": item.title,
+            "claimerEmail": currentUserEmail,
+            "posterEmail": posterEmail,
+            "status": "pending",
+            "timestamp": FieldValue.serverTimestamp()
+        ]
+        
+        db.collection("claimRequests").addDocument(data: claimData) { [weak self] error in
+            if let error = error {
+                print("❌ Error submitting claim: \(error.localizedDescription)")
+                self?.showAlert(title: "Error", message: "Failed to submit claim. Please try again.")
+                return
+            }
+            
+            // Update item status to pending
+            db.collection("lostItems").document(itemID).updateData([
+                "claimStatus": ClaimStatus.pending.rawValue
+            ]) { error in
+                if let error = error {
+                    print("❌ Error updating item status: \(error.localizedDescription)")
+                }
+                
+                print("✅ Claim submitted successfully")
+                self?.showAlert(title: "Success", message: "Your claim has been submitted!")
+                self?.closeInfoWindow()
+                
+                // Refresh items
+                NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
+            }
+        }
+    }
+    
+    private func showAlert(title: String, message: String) {
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
     }
     
     @objc private func closeInfoWindow() {

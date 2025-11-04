@@ -8,27 +8,39 @@
 import Foundation
 import FirebaseFirestore
 
+enum ClaimStatus: String {
+    case unclaimed = "Unclaimed"
+    case pending = "Pending"
+    case claimed = "Claimed"
+}
+
 struct LostItem {
     let title: String
     let description: String
     let location: String   // human-readable location text
     let date: String       // "yyyy-MM-dd"
     let contact: String?
-    let imageURL: String?
+    let imageURLs: [String]? // Multiple image URLs
     let documentID: String?  // Firestore document ID
     let latitude: Double?    // GPS latitude
     let longitude: Double?   // GPS longitude
+    let posterEmail: String? // Email of the person who posted
+    let claimStatus: ClaimStatus // Status of claim
+    let claimedBy: String? // Email of person who claimed it
     
-    init(title: String, description: String, location: String, date: String, contact: String? = nil, imageURL: String? = nil, documentID: String? = nil, latitude: Double? = nil, longitude: Double? = nil) {
+    init(title: String, description: String, location: String, date: String, contact: String? = nil, imageURLs: [String]? = nil, documentID: String? = nil, latitude: Double? = nil, longitude: Double? = nil, posterEmail: String? = nil, claimStatus: ClaimStatus = .unclaimed, claimedBy: String? = nil) {
         self.title = title
         self.description = description
         self.location = location
         self.date = date
         self.contact = contact
-        self.imageURL = imageURL
+        self.imageURLs = imageURLs
         self.documentID = documentID
         self.latitude = latitude
         self.longitude = longitude
+        self.posterEmail = posterEmail
+        self.claimStatus = claimStatus
+        self.claimedBy = claimedBy
     }
     
     var id: String { 
@@ -36,6 +48,21 @@ struct LostItem {
             return docID
         }
         return "\(title)-\(location)-\(date)"
+    }
+    
+    var isVerifiedUVA: Bool {
+        guard let email = posterEmail?.lowercased() else { return false }
+        return email.hasSuffix("@virginia.edu")
+    }
+    
+    // Get all image URLs
+    var allImageURLs: [String] {
+        return imageURLs ?? []
+    }
+    
+    // Get the first image URL for preview
+    var previewImageURL: String? {
+        return imageURLs?.first
     }
 }
 
@@ -98,9 +125,13 @@ class LostItemsManager {
                     }
                     
                     let contact = data["contact"] as? String
-                    let imageURL = data["imageURL"] as? String
+                    let imageURLs = data["imageURLs"] as? [String]
                     let latitude = data["latitude"] as? Double
                     let longitude = data["longitude"] as? Double
+                    let posterEmail = data["posterEmail"] as? String
+                    let claimStatusString = data["claimStatus"] as? String ?? "Unclaimed"
+                    let claimStatus = ClaimStatus(rawValue: claimStatusString) ?? .unclaimed
+                    let claimedBy = data["claimedBy"] as? String
                     
                     return LostItem(
                         title: title,
@@ -108,10 +139,13 @@ class LostItemsManager {
                         location: location,
                         date: date,
                         contact: contact,
-                        imageURL: imageURL,
+                        imageURLs: imageURLs,
                         documentID: doc.documentID,
                         latitude: latitude,
-                        longitude: longitude
+                        longitude: longitude,
+                        posterEmail: posterEmail,
+                        claimStatus: claimStatus,
+                        claimedBy: claimedBy
                     )
                 }
                 
@@ -129,7 +163,29 @@ class LostItemsManager {
     }
 }
 
+// Claim Request Model
+struct ClaimRequest {
+    let id: String
+    let itemID: String
+    let itemTitle: String
+    let claimerEmail: String
+    let posterEmail: String
+    let status: String // "pending", "approved", "denied"
+    let timestamp: Date
+    
+    init(id: String, itemID: String, itemTitle: String, claimerEmail: String, posterEmail: String, status: String, timestamp: Date) {
+        self.id = id
+        self.itemID = itemID
+        self.itemTitle = itemTitle
+        self.claimerEmail = claimerEmail
+        self.posterEmail = posterEmail
+        self.status = status
+        self.timestamp = timestamp
+    }
+}
+
 extension Notification.Name {
     static let lostItemsDidUpdate = Notification.Name("lostItemsDidUpdate")
+    static let claimRequestsDidUpdate = Notification.Name("claimRequestsDidUpdate")
 }
 

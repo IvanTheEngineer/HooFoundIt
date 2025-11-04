@@ -120,29 +120,29 @@ final class ProfileViewController: UIViewController {
             containerView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             containerView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             
-            titleLabel.topAnchor.constraint(equalTo: containerView.topAnchor, constant: 40),
+            titleLabel.topAnchor.constraint(equalTo: containerView.topAnchor, constant: 20),
             titleLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 24),
             titleLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -24),
             
-            logoImageView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 30),
+            logoImageView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 15),
             logoImageView.centerXAnchor.constraint(equalTo: containerView.centerXAnchor),
-            logoImageView.widthAnchor.constraint(equalToConstant: 200),
-            logoImageView.heightAnchor.constraint(equalToConstant: 180),
+            logoImageView.widthAnchor.constraint(equalToConstant: 140),
+            logoImageView.heightAnchor.constraint(equalToConstant: 120),
 
-            emailLabel.topAnchor.constraint(equalTo: logoImageView.bottomAnchor, constant: 40),
+            emailLabel.topAnchor.constraint(equalTo: logoImageView.bottomAnchor, constant: 20),
             emailLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 24),
             emailLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -24),
 
-            loginButton.topAnchor.constraint(equalTo: emailLabel.bottomAnchor, constant: 40),
+            loginButton.topAnchor.constraint(equalTo: emailLabel.bottomAnchor, constant: 20),
             loginButton.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 32),
             loginButton.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -32),
-            loginButton.heightAnchor.constraint(equalToConstant: 56),
+            loginButton.heightAnchor.constraint(equalToConstant: 50),
             
-            myPostsLabel.topAnchor.constraint(equalTo: loginButton.bottomAnchor, constant: 40),
+            myPostsLabel.topAnchor.constraint(equalTo: loginButton.bottomAnchor, constant: 24),
             myPostsLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 24),
             myPostsLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -24),
             
-            tableView.topAnchor.constraint(equalTo: myPostsLabel.bottomAnchor, constant: 16),
+            tableView.topAnchor.constraint(equalTo: myPostsLabel.bottomAnchor, constant: 12),
             tableView.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
             tableView.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: containerView.bottomAnchor, constant: -20)
@@ -174,7 +174,9 @@ final class ProfileViewController: UIViewController {
             loginButton.removeTarget(nil, action: nil, for: .allEvents)
             loginButton.addTarget(self, action: #selector(tapSignOut), for: .touchUpInside)
             
-            // Show My Posts section
+            // Show My Posts section with admin indicator
+            let isAdmin = AdminConfig.isCurrentUserAdmin()
+            myPostsLabel.text = isAdmin ? "All Posts (Admin)" : "My Posts"
             myPostsLabel.isHidden = false
             tableView.isHidden = false
             loadMyPosts(userID: user.uid)
@@ -196,9 +198,15 @@ final class ProfileViewController: UIViewController {
     private func loadMyPosts(userID: String) {
         postsListener?.remove()
         
-        postsListener = db.collection("lostItems")
-            .whereField("userID", isEqualTo: userID)
-            .addSnapshotListener { [weak self] snapshot, error in
+        // Check if current user is an admin
+        let isAdmin = AdminConfig.isCurrentUserAdmin()
+        
+        // Admins see all posts, regular users see only their own
+        let query: Query = isAdmin 
+            ? db.collection("lostItems")
+            : db.collection("lostItems").whereField("userID", isEqualTo: userID)
+        
+        postsListener = query.addSnapshotListener { [weak self] snapshot, error in
                 guard let self = self else { return }
                 
                 if let error = error {
@@ -219,9 +227,13 @@ final class ProfileViewController: UIViewController {
                     }
                     
                     let contact = data["contact"] as? String
-                    let imageURL = data["imageURL"] as? String
+                    let imageURLs = data["imageURLs"] as? [String]
                     let latitude = data["latitude"] as? Double
                     let longitude = data["longitude"] as? Double
+                    let posterEmail = data["posterEmail"] as? String
+                    let claimStatusString = data["claimStatus"] as? String ?? "Unclaimed"
+                    let claimStatus = ClaimStatus(rawValue: claimStatusString) ?? .unclaimed
+                    let claimedBy = data["claimedBy"] as? String
                     
                     return LostItem(
                         title: title,
@@ -229,10 +241,13 @@ final class ProfileViewController: UIViewController {
                         location: location,
                         date: date,
                         contact: contact,
-                        imageURL: imageURL,
+                        imageURLs: imageURLs,
                         documentID: doc.documentID,
                         latitude: latitude,
-                        longitude: longitude
+                        longitude: longitude,
+                        posterEmail: posterEmail,
+                        claimStatus: claimStatus,
+                        claimedBy: claimedBy
                     )
                 }
                 
@@ -336,7 +351,7 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
         containerView.addSubview(thumbnailView)
         
         // Load thumbnail if available
-        if let imageURL = item.imageURL, let url = URL(string: imageURL) {
+        if let imageURL = item.previewImageURL, let url = URL(string: imageURL) {
             URLSession.shared.dataTask(with: url) { data, _, _ in
                 if let data = data, let image = UIImage(data: data) {
                     DispatchQueue.main.async {
@@ -350,14 +365,47 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
             thumbnailView.contentMode = .scaleAspectFit
         }
         
-        // Title label
+        // Title label with admin badge
+        let titleStack = UIStackView()
+        titleStack.translatesAutoresizingMaskIntoConstraints = false
+        titleStack.axis = .horizontal
+        titleStack.spacing = 6
+        titleStack.alignment = .center
+        
         let titleLabel = UILabel()
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.text = item.title
         titleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
         titleLabel.textColor = .white
         titleLabel.numberOfLines = 1
-        containerView.addSubview(titleLabel)
+        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleStack.addArrangedSubview(titleLabel)
+        
+        // Show poster email badge if admin viewing someone else's post
+        if AdminConfig.isCurrentUserAdmin() {
+            if let posterEmail = item.posterEmail, posterEmail != Auth.auth().currentUser?.email {
+                let ownerBadge = UILabel()
+                ownerBadge.text = posterEmail.components(separatedBy: "@").first ?? "User"
+                ownerBadge.font = .systemFont(ofSize: 10, weight: .semibold)
+                ownerBadge.textColor = .systemOrange
+                ownerBadge.backgroundColor = UIColor.systemOrange.withAlphaComponent(0.2)
+                ownerBadge.layer.cornerRadius = 8
+                ownerBadge.layer.masksToBounds = true
+                ownerBadge.textAlignment = .center
+                ownerBadge.numberOfLines = 1
+                ownerBadge.translatesAutoresizingMaskIntoConstraints = false
+                ownerBadge.setContentHuggingPriority(.required, for: .horizontal)
+                ownerBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
+                
+                // Padding
+                ownerBadge.layoutMargins = UIEdgeInsets(top: 2, left: 6, bottom: 2, right: 6)
+                ownerBadge.heightAnchor.constraint(equalToConstant: 18).isActive = true
+                
+                titleStack.addArrangedSubview(ownerBadge)
+            }
+        }
+        
+        containerView.addSubview(titleStack)
         
         // Location label with icon
         let locationStack = UIStackView()
@@ -436,11 +484,11 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
             thumbnailView.widthAnchor.constraint(equalToConstant: 70),
             thumbnailView.heightAnchor.constraint(equalToConstant: 70),
             
-            titleLabel.topAnchor.constraint(equalTo: containerView.topAnchor, constant: 12),
-            titleLabel.leadingAnchor.constraint(equalTo: thumbnailView.trailingAnchor, constant: 12),
-            titleLabel.trailingAnchor.constraint(equalTo: editButton.leadingAnchor, constant: -8),
+            titleStack.topAnchor.constraint(equalTo: containerView.topAnchor, constant: 12),
+            titleStack.leadingAnchor.constraint(equalTo: thumbnailView.trailingAnchor, constant: 12),
+            titleStack.trailingAnchor.constraint(equalTo: editButton.leadingAnchor, constant: -8),
             
-            locationStack.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 6),
+            locationStack.topAnchor.constraint(equalTo: titleStack.bottomAnchor, constant: 6),
             locationStack.leadingAnchor.constraint(equalTo: thumbnailView.trailingAnchor, constant: 12),
             locationStack.trailingAnchor.constraint(lessThanOrEqualTo: editButton.leadingAnchor, constant: -8),
             
@@ -508,23 +556,61 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
         guard let docID = item.documentID else { return }
         
         db.collection("lostItems").document(docID).delete { [weak self] error in
+            guard let self = self else { return }
+            
             if let error = error {
-                self?.showToast("Failed to delete: \(error.localizedDescription)")
+                self.showToast("Failed to delete: \(error.localizedDescription)")
             } else {
-                self?.showToast("Post deleted successfully!")
+                self.showToast("Post deleted successfully!")
                 
-                // Also delete the image from Storage if it exists
-                if let imageURL = item.imageURL {
+                // Delete all images from Storage if they exist
+                if let imageURLs = item.imageURLs {
                     let storage = Storage.storage()
-                    let storageRef = storage.reference(forURL: imageURL)
-                    storageRef.delete { error in
-                        if let error = error {
-                            print("⚠️ Failed to delete image: \(error.localizedDescription)")
+                    for imageURL in imageURLs {
+                        let storageRef = storage.reference(forURL: imageURL)
+                        storageRef.delete { error in
+                            if let error = error {
+                                print("⚠️ Failed to delete image: \(error.localizedDescription)")
+                            }
                         }
                     }
                 }
+                
+                // Delete all associated claims
+                self.deleteAssociatedClaims(for: docID)
             }
         }
+    }
+    
+    private func deleteAssociatedClaims(for itemID: String) {
+        db.collection("claimRequests")
+            .whereField("itemID", isEqualTo: itemID)
+            .getDocuments { snapshot, error in
+                if let error = error {
+                    print("❌ Error fetching claims for deletion: \(error.localizedDescription)")
+                    return
+                }
+                
+                guard let documents = snapshot?.documents, !documents.isEmpty else {
+                    print("ℹ️ No claims to delete for item \(itemID)")
+                    return
+                }
+                
+                print("🗑️ Deleting \(documents.count) claims for item \(itemID)")
+                
+                let batch = self.db.batch()
+                for doc in documents {
+                    batch.deleteDocument(doc.reference)
+                }
+                
+                batch.commit { error in
+                    if let error = error {
+                        print("❌ Error deleting associated claims: \(error.localizedDescription)")
+                    } else {
+                        print("✅ Successfully deleted \(documents.count) associated claims")
+                    }
+                }
+            }
     }
 }
 

@@ -317,8 +317,8 @@ final class EditPostViewController: UIViewController {
         selectedLatitude = item.latitude
         selectedLongitude = item.longitude
         
-        // Load existing image
-        if let imageURL = item.imageURL, let url = URL(string: imageURL) {
+        // Load existing image (first image from the array)
+        if let imageURL = item.previewImageURL, let url = URL(string: imageURL) {
             URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
                 if let data = data, let image = UIImage(data: data) {
                     DispatchQueue.main.async {

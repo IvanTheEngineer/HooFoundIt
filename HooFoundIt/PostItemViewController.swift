@@ -38,10 +38,13 @@ final class PostItemViewController: UIViewController {
     private let infoLabel = UILabel()
     private let loginPromptLabel = UILabel()
     
-    // Image picker
-    private let imageView = UIImageView()
+    // Image picker - support multiple images
+    private let imagesScrollView = UIScrollView()
+    private let imagesStackView = UIStackView()
     private let addImageButton = UIButton(type: .system)
-    private var selectedImage: UIImage?
+    private var selectedImages: [UIImage] = []
+    private let maxImages = 5
+    private var imagesScrollViewHeightConstraint: NSLayoutConstraint!
     
     private var authListener: AuthStateDidChangeListenerHandle?
     private let storage = Storage.storage()
@@ -263,15 +266,20 @@ final class PostItemViewController: UIViewController {
             imageLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             imageLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
 
-            addImageButton.topAnchor.constraint(equalTo: imageLabel.bottomAnchor, constant: 10),
+            imagesScrollView.topAnchor.constraint(equalTo: imageLabel.bottomAnchor, constant: 10),
+            imagesScrollView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            imagesScrollView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+            
+            imagesStackView.topAnchor.constraint(equalTo: imagesScrollView.topAnchor),
+            imagesStackView.leadingAnchor.constraint(equalTo: imagesScrollView.leadingAnchor),
+            imagesStackView.trailingAnchor.constraint(equalTo: imagesScrollView.trailingAnchor),
+            imagesStackView.bottomAnchor.constraint(equalTo: imagesScrollView.bottomAnchor),
+            imagesStackView.heightAnchor.constraint(equalTo: imagesScrollView.heightAnchor),
+
+            addImageButton.topAnchor.constraint(equalTo: imagesScrollView.bottomAnchor, constant: 10),
             addImageButton.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             addImageButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             addImageButton.heightAnchor.constraint(equalToConstant: 50),
-
-            imageView.topAnchor.constraint(equalTo: addImageButton.topAnchor),
-            imageView.leadingAnchor.constraint(equalTo: addImageButton.leadingAnchor),
-            imageView.trailingAnchor.constraint(equalTo: addImageButton.trailingAnchor),
-            imageView.bottomAnchor.constraint(equalTo: addImageButton.bottomAnchor),
 
             // Buttons
             submitButton.topAnchor.constraint(equalTo: addImageButton.bottomAnchor, constant: 36),
@@ -280,6 +288,10 @@ final class PostItemViewController: UIViewController {
             submitButton.heightAnchor.constraint(equalToConstant: 56),
             submitButton.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -32)
         ])
+        
+        // Set up images scroll view height constraint (start at 0 when no images)
+        imagesScrollViewHeightConstraint = imagesScrollView.heightAnchor.constraint(equalToConstant: 0)
+        imagesScrollViewHeightConstraint.isActive = true
     }
 
     private func setupTextField(_ textField: UITextField, placeholder: String) {
@@ -359,16 +371,18 @@ final class PostItemViewController: UIViewController {
     }
     
     private func setupImagePickerUI() {
-        // Image view
-        imageView.contentMode = .scaleAspectFill
-        imageView.clipsToBounds = true
-        imageView.layer.cornerRadius = 12
-        imageView.backgroundColor = .secondarySystemBackground
-        imageView.layer.borderColor = UIColor.systemGray4.cgColor
-        imageView.layer.borderWidth = 1.5
-        imageView.isHidden = true
-        imageView.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(imageView)
+        // Horizontal scroll view for multiple images
+        imagesScrollView.showsHorizontalScrollIndicator = false
+        imagesScrollView.isHidden = true
+        imagesScrollView.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(imagesScrollView)
+        
+        // Stack view to hold image thumbnails
+        imagesStackView.axis = .horizontal
+        imagesStackView.spacing = 12
+        imagesStackView.alignment = .center
+        imagesStackView.translatesAutoresizingMaskIntoConstraints = false
+        imagesScrollView.addSubview(imagesStackView)
         
         // Add image button
         addImageButton.setTitle("📷 Add Photo", for: .normal)
@@ -383,6 +397,100 @@ final class PostItemViewController: UIViewController {
         contentView.addSubview(addImageButton)
         
         // Constraints for image picker UI will be added to the main NSLayoutConstraint.activate call
+    }
+    
+    private func updateImagesDisplay() {
+        // Clear existing thumbnails
+        imagesStackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        
+        // Add thumbnails for each selected image
+        for (index, image) in selectedImages.enumerated() {
+            let container = UIView()
+            container.translatesAutoresizingMaskIntoConstraints = false
+            
+            let imageView = UIImageView(image: image)
+            imageView.contentMode = .scaleAspectFill
+            imageView.clipsToBounds = true
+            imageView.layer.cornerRadius = 8
+            imageView.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(imageView)
+            
+            // Remove button
+            let removeButton = UIButton(type: .system)
+            removeButton.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
+            removeButton.tintColor = .systemRed
+            removeButton.backgroundColor = .white
+            removeButton.layer.cornerRadius = 12
+            removeButton.tag = index
+            removeButton.addTarget(self, action: #selector(removeImage(_:)), for: .touchUpInside)
+            removeButton.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(removeButton)
+            
+            // First image badge
+            if index == 0 {
+                let badge = UILabel()
+                badge.text = "Preview"
+                badge.font = .systemFont(ofSize: 10, weight: .semibold)
+                badge.textColor = .white
+                badge.backgroundColor = .systemOrange
+                badge.textAlignment = .center
+                badge.layer.cornerRadius = 4
+                badge.clipsToBounds = true
+                badge.translatesAutoresizingMaskIntoConstraints = false
+                container.addSubview(badge)
+                
+                NSLayoutConstraint.activate([
+                    badge.topAnchor.constraint(equalTo: container.topAnchor, constant: 4),
+                    badge.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 4),
+                    badge.widthAnchor.constraint(equalToConstant: 55),
+                    badge.heightAnchor.constraint(equalToConstant: 16)
+                ])
+            }
+            
+            NSLayoutConstraint.activate([
+                imageView.topAnchor.constraint(equalTo: container.topAnchor),
+                imageView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                imageView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                imageView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+                imageView.widthAnchor.constraint(equalToConstant: 100),
+                imageView.heightAnchor.constraint(equalToConstant: 100),
+                
+                removeButton.topAnchor.constraint(equalTo: container.topAnchor, constant: -8),
+                removeButton.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: 8),
+                removeButton.widthAnchor.constraint(equalToConstant: 24),
+                removeButton.heightAnchor.constraint(equalToConstant: 24)
+            ])
+            
+            imagesStackView.addArrangedSubview(container)
+        }
+        
+        // Show/hide scroll view based on whether we have images
+        let hasImages = !selectedImages.isEmpty
+        imagesScrollView.isHidden = !hasImages
+        
+        // Animate height change
+        UIView.animate(withDuration: 0.3) {
+            self.imagesScrollViewHeightConstraint.constant = hasImages ? 100 : 0
+            self.view.layoutIfNeeded()
+        }
+        
+        // Update button text
+        if selectedImages.count >= maxImages {
+            addImageButton.setTitle("📷 Max \(maxImages) Photos", for: .normal)
+            addImageButton.isEnabled = false
+            addImageButton.alpha = 0.5
+        } else {
+            addImageButton.setTitle("📷 Add Photo (\(selectedImages.count)/\(maxImages))", for: .normal)
+            addImageButton.isEnabled = true
+            addImageButton.alpha = 1.0
+        }
+    }
+    
+    @objc private func removeImage(_ sender: UIButton) {
+        let index = sender.tag
+        guard index < selectedImages.count else { return }
+        selectedImages.remove(at: index)
+        updateImagesDisplay()
     }
     
     @objc private func buttonPressed(_ sender: UIButton) {
@@ -501,12 +609,12 @@ final class PostItemViewController: UIViewController {
             
             print("✅ Auth token refreshed successfully")
             
-            // Upload image first if present
-            self.uploadImage { [weak self] result in
+            // Upload images first if present
+            self.uploadImages { [weak self] result in
             guard let self = self else { return }
             
             switch result {
-            case .success(let imageURL):
+            case .success(let imageURLs):
                 // Build a LostItem
                 let df = DateFormatter()
                 df.dateFormat = "yyyy-MM-dd"
@@ -518,7 +626,7 @@ final class PostItemViewController: UIViewController {
                     location: location,
                     date: todayString,
                     contact: contact?.isEmpty == false ? contact : nil,
-                    imageURL: imageURL,
+                    imageURLs: imageURLs.isEmpty ? nil : imageURLs,
                     documentID: nil
                 )
 
@@ -535,7 +643,7 @@ final class PostItemViewController: UIViewController {
                                     location: location,
                                     date: todayString,
                                     contact: contact?.isEmpty == false ? contact : nil,
-                                    imageURL: imageURL,
+                                    imageURLs: imageURLs.isEmpty ? nil : imageURLs,
                                     documentID: documentID
                                 )
                                 
@@ -554,9 +662,8 @@ final class PostItemViewController: UIViewController {
                                     self.selectedLatitude = nil
                                     self.selectedLongitude = nil
                                     self.contactTextField.text = ""
-                                    self.selectedImage = nil
-                                    self.imageView.isHidden = true
-                                    self.addImageButton.isHidden = false
+                                    self.selectedImages = []
+                                    self.updateImagesDisplay()
                                 }
                                 
                             case .failure(let error):
@@ -579,51 +686,63 @@ final class PostItemViewController: UIViewController {
         }
     }
     
-    private func uploadImage(completion: @escaping (Result<String?, Error>) -> Void) {
-        guard let image = selectedImage else {
-            completion(.success(nil))
+    private func uploadImages(completion: @escaping (Result<[String], Error>) -> Void) {
+        guard !selectedImages.isEmpty else {
+            completion(.success([]))
             return
         }
         
-        // Resize image to reduce storage size
-        guard let imageData = image.jpegData(compressionQuality: 0.5) else {
-            completion(.success(nil))
-            return
-        }
+        var uploadedURLs: [String] = []
+        let dispatchGroup = DispatchGroup()
+        var uploadError: Error?
         
-        let filename = UUID().uuidString + ".jpg"
-        let storageRef = storage.reference().child("item_images").child(filename)
-        
-        // Add metadata with custom claims
-        let metadata = StorageMetadata()
-        metadata.contentType = "image/jpeg"
-        if let userId = Auth.auth().currentUser?.uid {
-            metadata.customMetadata = ["uploadedBy": userId]
-        }
-        
-        print("📤 Attempting to upload to: \(storageRef.fullPath)")
-        print("🔐 Current user ID: \(Auth.auth().currentUser?.uid ?? "none")")
-        
-        storageRef.putData(imageData, metadata: metadata) { metadata, error in
-            if let error = error {
-                print("❌ Error uploading image: \(error.localizedDescription)")
-                print("❌ Error domain: \((error as NSError).domain)")
-                print("❌ Error code: \((error as NSError).code)")
-                completion(.failure(error))
-                return
+        for (index, image) in selectedImages.enumerated() {
+            dispatchGroup.enter()
+            
+            // Resize image to reduce storage size
+            guard let imageData = image.jpegData(compressionQuality: 0.7) else {
+                dispatchGroup.leave()
+                continue
             }
             
-            print("✅ Image uploaded, getting download URL...")
+            let filename = "\(UUID().uuidString)_\(index).jpg"
+            let storageRef = storage.reference().child("item_images").child(filename)
             
-            storageRef.downloadURL { url, error in
+            // Add metadata with custom claims
+            let metadata = StorageMetadata()
+            metadata.contentType = "image/jpeg"
+            if let userId = Auth.auth().currentUser?.uid {
+                metadata.customMetadata = ["uploadedBy": userId]
+            }
+            
+            print("📤 Uploading image \(index + 1)/\(selectedImages.count) to: \(storageRef.fullPath)")
+            
+            storageRef.putData(imageData, metadata: metadata) { metadata, error in
                 if let error = error {
-                    print("❌ Error getting download URL: \(error.localizedDescription)")
-                    completion(.failure(error))
+                    print("❌ Error uploading image \(index + 1): \(error.localizedDescription)")
+                    uploadError = error
+                    dispatchGroup.leave()
                     return
                 }
                 
-                print("✅ Image uploaded successfully: \(url?.absoluteString ?? "no url")")
-                completion(.success(url?.absoluteString))
+                storageRef.downloadURL { url, error in
+                    if let error = error {
+                        print("❌ Error getting download URL for image \(index + 1): \(error.localizedDescription)")
+                        uploadError = error
+                    } else if let urlString = url?.absoluteString {
+                        print("✅ Image \(index + 1) uploaded successfully")
+                        uploadedURLs.append(urlString)
+                    }
+                    dispatchGroup.leave()
+                }
+            }
+        }
+        
+        dispatchGroup.notify(queue: .main) {
+            if let error = uploadError {
+                completion(.failure(error))
+            } else {
+                completion(.success(uploadedURLs))
             }
         }
     }
@@ -635,8 +754,14 @@ final class PostItemViewController: UIViewController {
             "location": item.location,
             "date": item.date,
             "userID": userID,
-            "timestamp": Timestamp()
+            "timestamp": FieldValue.serverTimestamp(),
+            "claimStatus": ClaimStatus.unclaimed.rawValue
         ]
+        
+        // Add poster email
+        if let email = Auth.auth().currentUser?.email {
+            data["posterEmail"] = email
+        }
         
         // Add coordinates if available
         if let lat = selectedLatitude, let lon = selectedLongitude {
@@ -648,8 +773,9 @@ final class PostItemViewController: UIViewController {
             data["contact"] = contact
         }
         
-        if let imageURL = item.imageURL {
-            data["imageURL"] = imageURL
+        // Save multiple images
+        if let imageURLs = item.imageURLs, !imageURLs.isEmpty {
+            data["imageURLs"] = imageURLs
         }
         
         var docRef: DocumentReference?
@@ -681,6 +807,8 @@ final class PostItemViewController: UIViewController {
     // MARK: - Image Picker
     
     @objc private func addImageTapped() {
+        guard selectedImages.count < maxImages else { return }
+        
         let alert = UIAlertController(title: "Add Photo", message: "Choose an option", preferredStyle: .actionSheet)
         
         alert.addAction(UIAlertAction(title: "Camera", style: .default) { [weak self] _ in
@@ -690,14 +818,6 @@ final class PostItemViewController: UIViewController {
         alert.addAction(UIAlertAction(title: "Photo Library", style: .default) { [weak self] _ in
             self?.presentImagePicker(sourceType: .photoLibrary)
         })
-        
-        if selectedImage != nil {
-            alert.addAction(UIAlertAction(title: "Remove Photo", style: .destructive) { [weak self] _ in
-                self?.selectedImage = nil
-                self?.imageView.isHidden = true
-                self?.addImageButton.isHidden = false
-            })
-        }
         
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         
@@ -730,16 +850,16 @@ extension PostItemViewController: UIImagePickerControllerDelegate, UINavigationC
     func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
         picker.dismiss(animated: true)
         
+        var pickedImage: UIImage?
         if let editedImage = info[.editedImage] as? UIImage {
-            selectedImage = editedImage
+            pickedImage = editedImage
         } else if let originalImage = info[.originalImage] as? UIImage {
-            selectedImage = originalImage
+            pickedImage = originalImage
         }
         
-        if selectedImage != nil {
-            imageView.image = selectedImage
-            imageView.isHidden = false
-            addImageButton.isHidden = true
+        if let image = pickedImage, selectedImages.count < maxImages {
+            selectedImages.append(image)
+            updateImagesDisplay()
         }
     }
     
