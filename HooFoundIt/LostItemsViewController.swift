@@ -43,6 +43,20 @@ final class MapViewController: UIViewController {
     private var allItems: [LostItem] = []
     private var filteredItems: [LostItem] = []
     
+    // Location for distance filtering
+    private let userLocationManager = CLLocationManager()
+    private var currentUserLocation: CLLocation?
+    
+    // Location type selector
+    private let locationSegmentedControl = UISegmentedControl(items: ["Stored At", "Found At"])
+    
+    // Track which location type to display
+    private enum LocationDisplayType {
+        case storedAt
+        case foundAt
+    }
+    private var currentLocationType: LocationDisplayType = .storedAt
+    
     // Reference to the Post tab VC
     weak var postDelegate: PostItemViewController?
 
@@ -56,8 +70,14 @@ final class MapViewController: UIViewController {
         title = "Map"
         view.backgroundColor = .systemBackground
         
+        // Setup location manager for filtering
+        setupUserLocationManager()
+        
         // Setup search bar
         setupSearchBar()
+        
+        // Setup location segmented control
+        setupLocationSegmentedControl()
         
         // 1) Build Google Map (centered near UVA by default)
         let camera = GMSCameraPosition(latitude: 38.0336, longitude: -78.5080, zoom: 13)
@@ -73,7 +93,12 @@ final class MapViewController: UIViewController {
             searchBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             searchBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             
-            mapView.topAnchor.constraint(equalTo: searchBar.bottomAnchor),
+            locationSegmentedControl.topAnchor.constraint(equalTo: searchBar.bottomAnchor, constant: 8),
+            locationSegmentedControl.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            locationSegmentedControl.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            locationSegmentedControl.heightAnchor.constraint(equalToConstant: 32),
+            
+            mapView.topAnchor.constraint(equalTo: locationSegmentedControl.bottomAnchor, constant: 8),
             mapView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             mapView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             mapView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
@@ -103,12 +128,32 @@ final class MapViewController: UIViewController {
         NotificationCenter.default.removeObserver(self)
     }
     
+    private func setupUserLocationManager() {
+        userLocationManager.delegate = self
+        userLocationManager.desiredAccuracy = kCLLocationAccuracyBest
+        userLocationManager.requestWhenInUseAuthorization()
+        userLocationManager.startUpdatingLocation()
+    }
+    
     private func setupSearchBar() {
         searchBar.placeholder = "Search items..."
         searchBar.delegate = self
         searchBar.translatesAutoresizingMaskIntoConstraints = false
         searchBar.searchBarStyle = .minimal
         view.addSubview(searchBar)
+    }
+    
+    private func setupLocationSegmentedControl() {
+        locationSegmentedControl.selectedSegmentIndex = 0
+        locationSegmentedControl.translatesAutoresizingMaskIntoConstraints = false
+        locationSegmentedControl.addTarget(self, action: #selector(locationTypeChanged), for: .valueChanged)
+        view.addSubview(locationSegmentedControl)
+    }
+    
+    @objc private func locationTypeChanged() {
+        currentLocationType = locationSegmentedControl.selectedSegmentIndex == 0 ? .storedAt : .foundAt
+        print("🗺️ Map: Switching to \(currentLocationType == .storedAt ? "Stored At" : "Found At") view")
+        plotItems(filteredItems)
     }
     
     @objc private func itemsDidUpdate() {
@@ -125,6 +170,37 @@ final class MapViewController: UIViewController {
             self?.applyFilter(nil)
         })
         
+        // Time submenu
+        alert.addAction(UIAlertAction(title: "Time", style: .default) { [weak self] _ in
+            self?.showTimeFilterOptions()
+        })
+        
+        // Location submenu
+        alert.addAction(UIAlertAction(title: "Location", style: .default) { [weak self] _ in
+            self?.showLocationFilterOptions()
+        })
+        
+        // Status submenu
+        alert.addAction(UIAlertAction(title: "Status", style: .default) { [weak self] _ in
+            self?.showStatusFilterOptions()
+        })
+        
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        
+        if let popover = alert.popoverPresentationController {
+            popover.barButtonItem = navigationItem.rightBarButtonItem
+        }
+        
+        present(alert, animated: true)
+    }
+    
+    private func showTimeFilterOptions() {
+        let alert = UIAlertController(title: "Filter by Time", message: "Choose time period", preferredStyle: .actionSheet)
+        
+        alert.addAction(UIAlertAction(title: "Today", style: .default) { [weak self] _ in
+            self?.applyFilter(.today)
+        })
+        
         alert.addAction(UIAlertAction(title: "This Week", style: .default) { [weak self] _ in
             self?.applyFilter(.thisWeek)
         })
@@ -133,9 +209,19 @@ final class MapViewController: UIViewController {
             self?.applyFilter(.thisMonth)
         })
         
-        alert.addAction(UIAlertAction(title: "Has Image", style: .default) { [weak self] _ in
-            self?.applyFilter(.hasImage)
+        alert.addAction(UIAlertAction(title: "Back", style: .cancel) { [weak self] _ in
+            self?.showFilterOptions()
         })
+        
+        if let popover = alert.popoverPresentationController {
+            popover.barButtonItem = navigationItem.rightBarButtonItem
+        }
+        
+        present(alert, animated: true)
+    }
+    
+    private func showStatusFilterOptions() {
+        let alert = UIAlertController(title: "Filter by Status", message: "Choose claim status", preferredStyle: .actionSheet)
         
         alert.addAction(UIAlertAction(title: "Unclaimed", style: .default) { [weak self] _ in
             self?.applyFilter(.unclaimed)
@@ -149,7 +235,46 @@ final class MapViewController: UIViewController {
             self?.applyFilter(.claimed)
         })
         
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Back", style: .cancel) { [weak self] _ in
+            self?.showFilterOptions()
+        })
+        
+        if let popover = alert.popoverPresentationController {
+            popover.barButtonItem = navigationItem.rightBarButtonItem
+        }
+        
+        present(alert, animated: true)
+    }
+    
+    private func showLocationFilterOptions() {
+        guard currentUserLocation != nil else {
+            let alert = UIAlertController(
+                title: "Location Required",
+                message: "Please enable location services to use location-based filtering.",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            present(alert, animated: true)
+            return
+        }
+        
+        let alert = UIAlertController(title: "Filter by Distance", message: "Choose maximum distance", preferredStyle: .actionSheet)
+        
+        alert.addAction(UIAlertAction(title: "Within 1000 ft", style: .default) { [weak self] _ in
+            self?.applyFilter(.within1000Feet)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Within 1 mile", style: .default) { [weak self] _ in
+            self?.applyFilter(.within1Mile)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Within 5 miles", style: .default) { [weak self] _ in
+            self?.applyFilter(.within5Miles)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Back", style: .cancel) { [weak self] _ in
+            self?.showFilterOptions()
+        })
         
         if let popover = alert.popoverPresentationController {
             popover.barButtonItem = navigationItem.rightBarButtonItem
@@ -159,9 +284,12 @@ final class MapViewController: UIViewController {
     }
     
     private enum FilterType {
+        case today
         case thisWeek
         case thisMonth
-        case hasImage
+        case within1000Feet
+        case within1Mile
+        case within5Miles
         case unclaimed
         case pending
         case claimed
@@ -182,6 +310,10 @@ final class MapViewController: UIViewController {
         
         filteredItems = items.filter { item in
             switch filter {
+            case .today:
+                guard let itemDate = dateFormatter.date(from: item.date) else { return false }
+                return Calendar.current.isDateInToday(itemDate)
+                
             case .thisWeek:
                 guard let itemDate = dateFormatter.date(from: item.date) else { return false }
                 let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: now)!
@@ -192,8 +324,14 @@ final class MapViewController: UIViewController {
                 let monthAgo = Calendar.current.date(byAdding: .month, value: -1, to: now)!
                 return itemDate >= monthAgo
                 
-            case .hasImage:
-                return item.previewImageURL != nil
+            case .within1000Feet:
+                return self.isItemWithinDistance(item, maxDistance: 304.8) // 1000 ft in meters
+                
+            case .within1Mile:
+                return self.isItemWithinDistance(item, maxDistance: 1609.34) // 1 mile in meters
+                
+            case .within5Miles:
+                return self.isItemWithinDistance(item, maxDistance: 8046.72) // 5 miles in meters
                 
             case .unclaimed:
                 return item.claimStatus == .unclaimed
@@ -207,6 +345,30 @@ final class MapViewController: UIViewController {
         }
         
         plotItems(filteredItems)
+    }
+    
+    private func isItemWithinDistance(_ item: LostItem, maxDistance: Double) -> Bool {
+        guard let userLocation = currentUserLocation else { return false }
+        
+        // Check stored location first
+        if let lat = item.storedAtLatitude, let lon = item.storedAtLongitude {
+            let itemLocation = CLLocation(latitude: lat, longitude: lon)
+            let distance = userLocation.distance(from: itemLocation)
+            if distance <= maxDistance {
+                return true
+            }
+        }
+        
+        // Also check found location if it exists
+        if let lat = item.foundAtLatitude, let lon = item.foundAtLongitude {
+            let itemLocation = CLLocation(latitude: lat, longitude: lon)
+            let distance = userLocation.distance(from: itemLocation)
+            if distance <= maxDistance {
+                return true
+            }
+        }
+        
+        return false
     }
 
     // MARK: - Load and plot items
@@ -232,15 +394,36 @@ final class MapViewController: UIViewController {
         }
         
         var firstCoordinate: CLLocationCoordinate2D?
+        let locationType = currentLocationType
         
-        // Plot all items
+        // Plot all items based on selected location type
         for item in items {
-            print("🗺️ Map: Plotting \(item.title) at \(item.location)")
-            let snippet = "\(item.description)\n• \(item.location) • \(item.date)"
+            let (locationName, lat, lon): (String, Double?, Double?)
+            
+            switch locationType {
+            case .storedAt:
+                locationName = item.storedAtLocation
+                lat = item.storedAtLatitude
+                lon = item.storedAtLongitude
+                print("🗺️ Map: Plotting \(item.title) at stored location: \(locationName)")
+                
+            case .foundAt:
+                // Skip items without a found at location
+                guard let foundAtLoc = item.foundAtLocation else {
+                    print("🗺️ Map: Skipping \(item.title) - no found at location")
+                    continue
+                }
+                locationName = foundAtLoc
+                lat = item.foundAtLatitude
+                lon = item.foundAtLongitude
+                print("🗺️ Map: Plotting \(item.title) at found location: \(locationName)")
+            }
+            
+            let snippet = "\(item.description)\n• \(item.date)"
             
             // Use stored coordinates if available
-            if let lat = item.latitude, let lon = item.longitude {
-                let coord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+            if let latitude = lat, let longitude = lon {
+                let coord = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
                 let marker = dropPin(title: item.title, snippet: snippet, at: coord, item: item)
                 
                 // Store reference for info window
@@ -251,7 +434,7 @@ final class MapViewController: UIViewController {
                 }
             } else {
                 // Fallback to geocoding for old items without coordinates
-                geocodeAndPin(locationName: item.location,
+                geocodeAndPin(locationName: locationName,
                              title: item.title,
                              snippet: snippet,
                              item: item,
@@ -481,12 +664,25 @@ extension MapViewController: GMSMapViewDelegate {
         descLabel.numberOfLines = 3
         descLabel.translatesAutoresizingMaskIntoConstraints = false
         
-        // Location label
-        let locationLabel = UILabel()
-        locationLabel.text = "📍 \(item.location)"
-        locationLabel.font = .systemFont(ofSize: 12)
-        locationLabel.textColor = .systemBlue
-        locationLabel.translatesAutoresizingMaskIntoConstraints = false
+        // Location labels
+        let storedLocationLabel = UILabel()
+        storedLocationLabel.text = "📦 Stored: \(item.storedAtLocation)"
+        storedLocationLabel.font = .systemFont(ofSize: 12)
+        storedLocationLabel.textColor = .systemBlue
+        storedLocationLabel.numberOfLines = 0
+        storedLocationLabel.translatesAutoresizingMaskIntoConstraints = false
+        
+        let foundLocationLabel = UILabel()
+        if let foundAt = item.foundAtLocation {
+            foundLocationLabel.text = "📍 Found: \(foundAt)"
+        } else {
+            foundLocationLabel.text = "📍 Found: (not specified)"
+            foundLocationLabel.alpha = 0.5
+        }
+        foundLocationLabel.font = .systemFont(ofSize: 12)
+        foundLocationLabel.textColor = .systemBlue
+        foundLocationLabel.numberOfLines = 0
+        foundLocationLabel.translatesAutoresizingMaskIntoConstraints = false
         
         // Date label
         let dateLabel = UILabel()
@@ -518,7 +714,8 @@ extension MapViewController: GMSMapViewDelegate {
         infoView.addSubview(titleStackView)
         infoView.addSubview(statusLabel)
         infoView.addSubview(descLabel)
-        infoView.addSubview(locationLabel)
+        infoView.addSubview(storedLocationLabel)
+        infoView.addSubview(foundLocationLabel)
         infoView.addSubview(dateLabel)
         infoView.addSubview(closeButton)
         infoView.addSubview(viewDetailsButton)
@@ -553,10 +750,15 @@ extension MapViewController: GMSMapViewDelegate {
             descLabel.leadingAnchor.constraint(equalTo: imageView.trailingAnchor, constant: 12),
             descLabel.trailingAnchor.constraint(equalTo: infoView.trailingAnchor, constant: -12),
             
-            locationLabel.topAnchor.constraint(equalTo: imageView.bottomAnchor, constant: 8),
-            locationLabel.leadingAnchor.constraint(equalTo: infoView.leadingAnchor, constant: 12),
+            storedLocationLabel.topAnchor.constraint(equalTo: imageView.bottomAnchor, constant: 8),
+            storedLocationLabel.leadingAnchor.constraint(equalTo: infoView.leadingAnchor, constant: 12),
+            storedLocationLabel.trailingAnchor.constraint(equalTo: infoView.trailingAnchor, constant: -12),
             
-            dateLabel.topAnchor.constraint(equalTo: locationLabel.bottomAnchor, constant: 4),
+            foundLocationLabel.topAnchor.constraint(equalTo: storedLocationLabel.bottomAnchor, constant: 4),
+            foundLocationLabel.leadingAnchor.constraint(equalTo: infoView.leadingAnchor, constant: 12),
+            foundLocationLabel.trailingAnchor.constraint(equalTo: infoView.trailingAnchor, constant: -12),
+            
+            dateLabel.topAnchor.constraint(equalTo: foundLocationLabel.bottomAnchor, constant: 4),
             dateLabel.leadingAnchor.constraint(equalTo: infoView.leadingAnchor, constant: 12),
             
             viewDetailsButton.topAnchor.constraint(equalTo: dateLabel.bottomAnchor, constant: 12),
@@ -682,7 +884,8 @@ extension MapViewController: UISearchBarDelegate {
             filteredItems = allItems.filter { item in
                 item.title.localizedCaseInsensitiveContains(searchText) ||
                 item.description.localizedCaseInsensitiveContains(searchText) ||
-                item.location.localizedCaseInsensitiveContains(searchText)
+                item.storedAtLocation.localizedCaseInsensitiveContains(searchText) ||
+                (item.foundAtLocation?.localizedCaseInsensitiveContains(searchText) ?? false)
             }
         }
         plotItems(filteredItems)
@@ -700,5 +903,33 @@ extension MapViewController: PostItemViewControllerDelegate {
         // The item is already added to LostItemsManager in PostItemViewController
         // The notification will trigger loadItems() which will plot it
         // No need to manually geocode here to avoid duplicate pins
+    }
+}
+
+// MARK: - CLLocationManagerDelegate
+extension MapViewController: CLLocationManagerDelegate {
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        if let location = locations.last {
+            currentUserLocation = location
+            // Stop updating once we have a location
+            userLocationManager.stopUpdatingLocation()
+        }
+    }
+    
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        print("❌ Location error: \(error.localizedDescription)")
+    }
+    
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            userLocationManager.startUpdatingLocation()
+        case .denied, .restricted:
+            print("⚠️ Location access denied")
+        case .notDetermined:
+            userLocationManager.requestWhenInUseAuthorization()
+        @unknown default:
+            break
+        }
     }
 }

@@ -17,27 +17,33 @@ enum ClaimStatus: String {
 struct LostItem {
     let title: String
     let description: String
-    let location: String   // human-readable location text
+    let storedAtLocation: String   // human-readable location text (required)
+    let foundAtLocation: String?   // human-readable location text (optional)
     let date: String       // "yyyy-MM-dd"
     let contact: String?
     let imageURLs: [String]? // Multiple image URLs
     let documentID: String?  // Firestore document ID
-    let latitude: Double?    // GPS latitude
-    let longitude: Double?   // GPS longitude
+    let storedAtLatitude: Double?    // GPS latitude for stored location
+    let storedAtLongitude: Double?   // GPS longitude for stored location
+    let foundAtLatitude: Double?     // GPS latitude for found location (optional)
+    let foundAtLongitude: Double?    // GPS longitude for found location (optional)
     let posterEmail: String? // Email of the person who posted
     let claimStatus: ClaimStatus // Status of claim
     let claimedBy: String? // Email of person who claimed it
     
-    init(title: String, description: String, location: String, date: String, contact: String? = nil, imageURLs: [String]? = nil, documentID: String? = nil, latitude: Double? = nil, longitude: Double? = nil, posterEmail: String? = nil, claimStatus: ClaimStatus = .unclaimed, claimedBy: String? = nil) {
+    init(title: String, description: String, storedAtLocation: String, foundAtLocation: String? = nil, date: String, contact: String? = nil, imageURLs: [String]? = nil, documentID: String? = nil, storedAtLatitude: Double? = nil, storedAtLongitude: Double? = nil, foundAtLatitude: Double? = nil, foundAtLongitude: Double? = nil, posterEmail: String? = nil, claimStatus: ClaimStatus = .unclaimed, claimedBy: String? = nil) {
         self.title = title
         self.description = description
-        self.location = location
+        self.storedAtLocation = storedAtLocation
+        self.foundAtLocation = foundAtLocation
         self.date = date
         self.contact = contact
         self.imageURLs = imageURLs
         self.documentID = documentID
-        self.latitude = latitude
-        self.longitude = longitude
+        self.storedAtLatitude = storedAtLatitude
+        self.storedAtLongitude = storedAtLongitude
+        self.foundAtLatitude = foundAtLatitude
+        self.foundAtLongitude = foundAtLongitude
         self.posterEmail = posterEmail
         self.claimStatus = claimStatus
         self.claimedBy = claimedBy
@@ -47,7 +53,7 @@ struct LostItem {
         if let docID = documentID {
             return docID
         }
-        return "\(title)-\(location)-\(date)"
+        return "\(title)-\(storedAtLocation)-\(date)"
     }
     
     var isVerifiedUVA: Bool {
@@ -118,16 +124,19 @@ class LostItemsManager {
                     
                     guard let title = data["title"] as? String,
                           let description = data["description"] as? String,
-                          let location = data["location"] as? String,
+                          let storedAtLocation = data["storedAtLocation"] as? String,
                           let date = data["date"] as? String else {
                         print("⚠️ Skipping document \(doc.documentID) - missing required fields")
                         return nil
                     }
                     
+                    let foundAtLocation = data["foundAtLocation"] as? String
                     let contact = data["contact"] as? String
                     let imageURLs = data["imageURLs"] as? [String]
-                    let latitude = data["latitude"] as? Double
-                    let longitude = data["longitude"] as? Double
+                    let storedAtLatitude = data["storedAtLatitude"] as? Double
+                    let storedAtLongitude = data["storedAtLongitude"] as? Double
+                    let foundAtLatitude = data["foundAtLatitude"] as? Double
+                    let foundAtLongitude = data["foundAtLongitude"] as? Double
                     let posterEmail = data["posterEmail"] as? String
                     let claimStatusString = data["claimStatus"] as? String ?? "Unclaimed"
                     let claimStatus = ClaimStatus(rawValue: claimStatusString) ?? .unclaimed
@@ -136,13 +145,16 @@ class LostItemsManager {
                     return LostItem(
                         title: title,
                         description: description,
-                        location: location,
+                        storedAtLocation: storedAtLocation,
+                        foundAtLocation: foundAtLocation,
                         date: date,
                         contact: contact,
                         imageURLs: imageURLs,
                         documentID: doc.documentID,
-                        latitude: latitude,
-                        longitude: longitude,
+                        storedAtLatitude: storedAtLatitude,
+                        storedAtLongitude: storedAtLongitude,
+                        foundAtLatitude: foundAtLatitude,
+                        foundAtLongitude: foundAtLongitude,
                         posterEmail: posterEmail,
                         claimStatus: claimStatus,
                         claimedBy: claimedBy

@@ -22,8 +22,10 @@ final class ProfileViewController: UIViewController {
     
     // My Posts section
     private let myPostsLabel = UILabel()
+    private let searchBar = UISearchBar()
     private let tableView = UITableView()
     private var myPosts: [LostItem] = []
+    private var filteredPosts: [LostItem] = []
     private let db = Firestore.firestore()
     private var postsListener: ListenerRegistration?
 
@@ -94,6 +96,26 @@ final class ProfileViewController: UIViewController {
         myPostsLabel.isHidden = true
         containerView.addSubview(myPostsLabel)
         
+        // Setup search bar
+        searchBar.placeholder = "Search posts..."
+        searchBar.delegate = self
+        searchBar.translatesAutoresizingMaskIntoConstraints = false
+        searchBar.searchBarStyle = .minimal
+        searchBar.isHidden = true
+        // Style the search bar for dark background
+        searchBar.barTintColor = .clear
+        searchBar.backgroundColor = .clear
+        if let textField = searchBar.value(forKey: "searchField") as? UITextField {
+            textField.backgroundColor = UIColor.white.withAlphaComponent(0.15)
+            textField.textColor = .white
+            textField.attributedPlaceholder = NSAttributedString(
+                string: "Search posts...",
+                attributes: [.foregroundColor: UIColor.white.withAlphaComponent(0.6)]
+            )
+            textField.leftView?.tintColor = .white
+        }
+        containerView.addSubview(searchBar)
+        
         // Setup table view
         tableView.translatesAutoresizingMaskIntoConstraints = false
         tableView.backgroundColor = .clear
@@ -130,7 +152,11 @@ final class ProfileViewController: UIViewController {
             myPostsLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 24),
             myPostsLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -24),
             
-            tableView.topAnchor.constraint(equalTo: myPostsLabel.bottomAnchor, constant: 12),
+            searchBar.topAnchor.constraint(equalTo: myPostsLabel.bottomAnchor, constant: 8),
+            searchBar.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
+            searchBar.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
+            
+            tableView.topAnchor.constraint(equalTo: searchBar.bottomAnchor, constant: 8),
             tableView.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
             tableView.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: containerView.bottomAnchor, constant: -20)
@@ -166,6 +192,7 @@ final class ProfileViewController: UIViewController {
             let isAdmin = AdminConfig.isCurrentUserAdmin()
             myPostsLabel.text = isAdmin ? "All Posts (Admin)" : "My Posts"
             myPostsLabel.isHidden = false
+            searchBar.isHidden = false
             tableView.isHidden = false
             loadMyPosts(userID: user.uid)
         } else {
@@ -176,8 +203,10 @@ final class ProfileViewController: UIViewController {
             
             // Hide My Posts section
             myPostsLabel.isHidden = true
+            searchBar.isHidden = true
             tableView.isHidden = true
             myPosts = []
+            filteredPosts = []
             tableView.reloadData()
             postsListener?.remove()
         }
@@ -209,15 +238,18 @@ final class ProfileViewController: UIViewController {
                     
                     guard let title = data["title"] as? String,
                           let description = data["description"] as? String,
-                          let location = data["location"] as? String,
+                          let storedAtLocation = data["storedAtLocation"] as? String,
                           let date = data["date"] as? String else {
                         return nil
                     }
                     
+                    let foundAtLocation = data["foundAtLocation"] as? String
                     let contact = data["contact"] as? String
                     let imageURLs = data["imageURLs"] as? [String]
-                    let latitude = data["latitude"] as? Double
-                    let longitude = data["longitude"] as? Double
+                    let storedAtLatitude = data["storedAtLatitude"] as? Double
+                    let storedAtLongitude = data["storedAtLongitude"] as? Double
+                    let foundAtLatitude = data["foundAtLatitude"] as? Double
+                    let foundAtLongitude = data["foundAtLongitude"] as? Double
                     let posterEmail = data["posterEmail"] as? String
                     let claimStatusString = data["claimStatus"] as? String ?? "Unclaimed"
                     let claimStatus = ClaimStatus(rawValue: claimStatusString) ?? .unclaimed
@@ -226,21 +258,38 @@ final class ProfileViewController: UIViewController {
                     return LostItem(
                         title: title,
                         description: description,
-                        location: location,
+                        storedAtLocation: storedAtLocation,
+                        foundAtLocation: foundAtLocation,
                         date: date,
                         contact: contact,
                         imageURLs: imageURLs,
                         documentID: doc.documentID,
-                        latitude: latitude,
-                        longitude: longitude,
+                        storedAtLatitude: storedAtLatitude,
+                        storedAtLongitude: storedAtLongitude,
+                        foundAtLatitude: foundAtLatitude,
+                        foundAtLongitude: foundAtLongitude,
                         posterEmail: posterEmail,
                         claimStatus: claimStatus,
                         claimedBy: claimedBy
                     )
                 }
                 
-                self.tableView.reloadData()
+                self.applySearchFilter()
             }
+    }
+    
+    private func applySearchFilter() {
+        if let searchText = searchBar.text, !searchText.isEmpty {
+            filteredPosts = myPosts.filter { item in
+                item.title.localizedCaseInsensitiveContains(searchText) ||
+                item.description.localizedCaseInsensitiveContains(searchText) ||
+                item.storedAtLocation.localizedCaseInsensitiveContains(searchText) ||
+                (item.foundAtLocation?.localizedCaseInsensitiveContains(searchText) ?? false)
+            }
+        } else {
+            filteredPosts = myPosts
+        }
+        tableView.reloadData()
     }
 
     @objc private func tapLogin() {
@@ -298,10 +347,14 @@ final class ProfileViewController: UIViewController {
 // MARK: - UITableViewDelegate, UITableViewDataSource
 extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        if myPosts.isEmpty {
+        if filteredPosts.isEmpty {
             // Show empty state
             let emptyLabel = UILabel()
-            emptyLabel.text = "No posts yet\nPost your first lost item!"
+            if let searchText = searchBar.text, !searchText.isEmpty {
+                emptyLabel.text = "No posts match your search"
+            } else {
+                emptyLabel.text = "No posts yet\nPost your first lost item!"
+            }
             emptyLabel.numberOfLines = 0
             emptyLabel.textAlignment = .center
             emptyLabel.textColor = .systemGray
@@ -310,12 +363,12 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
         } else {
             tableView.backgroundView = nil
         }
-        return myPosts.count
+        return filteredPosts.count
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "PostCell", for: indexPath)
-        let item = myPosts[indexPath.row]
+        let item = filteredPosts[indexPath.row]
         
         // Clear existing subviews
         cell.contentView.subviews.forEach { $0.removeFromSuperview() }
@@ -410,7 +463,7 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
         locationIcon.heightAnchor.constraint(equalToConstant: 16).isActive = true
         
         let locationLabel = UILabel()
-        locationLabel.text = item.location
+        locationLabel.text = item.storedAtLocation
         locationLabel.font = .systemFont(ofSize: 13, weight: .medium)
         locationLabel.textColor = .systemGray
         locationLabel.numberOfLines = 1
@@ -599,6 +652,17 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
                     }
                 }
             }
+    }
+}
+
+// MARK: - UISearchBarDelegate
+extension ProfileViewController: UISearchBarDelegate {
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+        applySearchFilter()
+    }
+    
+    func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
+        searchBar.resignFirstResponder()
     }
 }
 

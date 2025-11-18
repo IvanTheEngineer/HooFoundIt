@@ -24,29 +24,50 @@ final class EditPostViewController: UIViewController {
     
     private let titleTextField = UITextField()
     private let descriptionTextView = UITextView()
-    private let locationTextField = UITextField()
+    private let storedAtLocationTextField = UITextField()
+    private let foundAtLocationTextField = UITextField()
     private let contactTextField = UITextField()
     
     private let titleLabel = UILabel()
     private let descriptionLabel = UILabel()
-    private let locationLabel = UILabel()
+    private let storedAtLocationLabel = UILabel()
+    private let foundAtLocationLabel = UILabel()
     private let contactLabel = UILabel()
     private let imageLabel = UILabel()
     
     private let saveButton = UIButton(type: .system)
     private let cancelButton = UIButton(type: .system)
     
-    private let imageView = UIImageView()
-    private let changeImageButton = UIButton(type: .system)
-    private var selectedImage: UIImage?
-    private var imageChanged = false
+    // Image picker - support multiple images
+    private let imagesScrollView = UIScrollView()
+    private let imagesStackView = UIStackView()
+    private let addImageButton = UIButton(type: .system)
+    private var selectedImages: [UIImage] = []
+    private var existingImageURLs: [String] = []  // Track existing URLs from item
+    private let maxImages = 5
+    private var imagesScrollViewHeightConstraint: NSLayoutConstraint!
+    private var imagesChanged = false
     
-    private var selectedPlaceName: String?
-    private var selectedLatitude: Double?
-    private var selectedLongitude: Double?
+    // Google Places - for Stored At location
+    private var selectedStoredAtPlaceName: String?
+    private var selectedStoredAtLatitude: Double?
+    private var selectedStoredAtLongitude: Double?
+    
+    // Google Places - for Found At location (optional)
+    private var selectedFoundAtPlaceName: String?
+    private var selectedFoundAtLatitude: Double?
+    private var selectedFoundAtLongitude: Double?
     
     private let locationManager = CLLocationManager()
-    private var currentLocationButton: UIButton!
+    private var currentStoredAtLocationButton: UIButton!
+    private var currentFoundAtLocationButton: UIButton!
+    
+    // Track which location field is being edited
+    private enum LocationFieldType {
+        case storedAt
+        case foundAt
+    }
+    private var currentLocationFieldType: LocationFieldType = .storedAt
     
     // MARK: - Init
     init(item: LostItem) {
@@ -91,7 +112,7 @@ final class EditPostViewController: UIViewController {
         setupLabels()
         setupTextFields()
         setupButtons()
-        setupImageView()
+        setupImagePickerUI()
         
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -125,22 +146,36 @@ final class EditPostViewController: UIViewController {
             descriptionTextView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             descriptionTextView.heightAnchor.constraint(equalToConstant: 120),
             
-            // Location
-            locationLabel.topAnchor.constraint(equalTo: descriptionTextView.bottomAnchor, constant: 24),
-            locationLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
-            locationLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+            // Stored At Location
+            storedAtLocationLabel.topAnchor.constraint(equalTo: descriptionTextView.bottomAnchor, constant: 24),
+            storedAtLocationLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            storedAtLocationLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             
-            locationTextField.topAnchor.constraint(equalTo: locationLabel.bottomAnchor, constant: 10),
-            locationTextField.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
-            locationTextField.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
-            locationTextField.heightAnchor.constraint(equalToConstant: 50),
+            storedAtLocationTextField.topAnchor.constraint(equalTo: storedAtLocationLabel.bottomAnchor, constant: 10),
+            storedAtLocationTextField.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            storedAtLocationTextField.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+            storedAtLocationTextField.heightAnchor.constraint(equalToConstant: 50),
             
-            currentLocationButton.topAnchor.constraint(equalTo: locationTextField.bottomAnchor, constant: 8),
-            currentLocationButton.leadingAnchor.constraint(equalTo: locationTextField.leadingAnchor),
-            currentLocationButton.heightAnchor.constraint(equalToConstant: 30),
+            currentStoredAtLocationButton.topAnchor.constraint(equalTo: storedAtLocationTextField.bottomAnchor, constant: 8),
+            currentStoredAtLocationButton.leadingAnchor.constraint(equalTo: storedAtLocationTextField.leadingAnchor),
+            currentStoredAtLocationButton.heightAnchor.constraint(equalToConstant: 30),
+            
+            // Found At Location (Optional)
+            foundAtLocationLabel.topAnchor.constraint(equalTo: currentStoredAtLocationButton.bottomAnchor, constant: 20),
+            foundAtLocationLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            foundAtLocationLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+            
+            foundAtLocationTextField.topAnchor.constraint(equalTo: foundAtLocationLabel.bottomAnchor, constant: 10),
+            foundAtLocationTextField.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            foundAtLocationTextField.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+            foundAtLocationTextField.heightAnchor.constraint(equalToConstant: 50),
+            
+            currentFoundAtLocationButton.topAnchor.constraint(equalTo: foundAtLocationTextField.bottomAnchor, constant: 8),
+            currentFoundAtLocationButton.leadingAnchor.constraint(equalTo: foundAtLocationTextField.leadingAnchor),
+            currentFoundAtLocationButton.heightAnchor.constraint(equalToConstant: 30),
             
             // Contact
-            contactLabel.topAnchor.constraint(equalTo: currentLocationButton.bottomAnchor, constant: 16),
+            contactLabel.topAnchor.constraint(equalTo: currentFoundAtLocationButton.bottomAnchor, constant: 20),
             contactLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             contactLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             
@@ -154,18 +189,17 @@ final class EditPostViewController: UIViewController {
             imageLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             imageLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             
-            changeImageButton.topAnchor.constraint(equalTo: imageLabel.bottomAnchor, constant: 10),
-            changeImageButton.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
-            changeImageButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
-            changeImageButton.heightAnchor.constraint(equalToConstant: 50),
+            imagesScrollView.topAnchor.constraint(equalTo: imageLabel.bottomAnchor, constant: 10),
+            imagesScrollView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            imagesScrollView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             
-            imageView.topAnchor.constraint(equalTo: changeImageButton.topAnchor),
-            imageView.leadingAnchor.constraint(equalTo: changeImageButton.leadingAnchor),
-            imageView.trailingAnchor.constraint(equalTo: changeImageButton.trailingAnchor),
-            imageView.bottomAnchor.constraint(equalTo: changeImageButton.bottomAnchor),
+            addImageButton.topAnchor.constraint(equalTo: imagesScrollView.bottomAnchor, constant: 10),
+            addImageButton.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            addImageButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+            addImageButton.heightAnchor.constraint(equalToConstant: 50),
             
             // Buttons
-            saveButton.topAnchor.constraint(equalTo: changeImageButton.bottomAnchor, constant: 36),
+            saveButton.topAnchor.constraint(equalTo: addImageButton.bottomAnchor, constant: 36),
             saveButton.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             saveButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             saveButton.heightAnchor.constraint(equalToConstant: 56),
@@ -179,7 +213,7 @@ final class EditPostViewController: UIViewController {
     }
     
     private func setupLabels() {
-        [titleLabel, descriptionLabel, locationLabel, contactLabel, imageLabel].forEach { label in
+        [titleLabel, descriptionLabel, storedAtLocationLabel, foundAtLocationLabel, contactLabel, imageLabel].forEach { label in
             label.font = .systemFont(ofSize: 15, weight: .semibold)
             label.textColor = .secondaryLabel
             label.translatesAutoresizingMaskIntoConstraints = false
@@ -188,7 +222,8 @@ final class EditPostViewController: UIViewController {
         
         titleLabel.text = "Title *"
         descriptionLabel.text = "Description *"
-        locationLabel.text = "Location Found *"
+        storedAtLocationLabel.text = "Stored At Location *"
+        foundAtLocationLabel.text = "Found At Location (Optional)"
         contactLabel.text = "Contact Info (optional)"
         imageLabel.text = "Photo (optional)"
     }
@@ -215,8 +250,9 @@ final class EditPostViewController: UIViewController {
         descriptionTextView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(descriptionTextView)
         
-        // Location field
-        setupLocationField()
+        // Location fields
+        setupStoredAtLocationField()
+        setupFoundAtLocationField()
     }
     
     private func setupTextField(_ textField: UITextField) {
@@ -232,20 +268,20 @@ final class EditPostViewController: UIViewController {
         contentView.addSubview(textField)
     }
     
-    private func setupLocationField() {
-        locationTextField.placeholder = "Tap to search location 📍"
-        locationTextField.font = .systemFont(ofSize: 17)
-        locationTextField.backgroundColor = .secondarySystemBackground
-        locationTextField.borderStyle = .none
-        locationTextField.layer.borderColor = UIColor.systemGray4.cgColor
-        locationTextField.layer.borderWidth = 1.5
-        locationTextField.layer.cornerRadius = 12
-        locationTextField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 0))
-        locationTextField.leftViewMode = .always
-        locationTextField.translatesAutoresizingMaskIntoConstraints = false
+    private func setupStoredAtLocationField() {
+        storedAtLocationTextField.placeholder = "Tap to search location 📍"
+        storedAtLocationTextField.font = .systemFont(ofSize: 17)
+        storedAtLocationTextField.backgroundColor = .secondarySystemBackground
+        storedAtLocationTextField.borderStyle = .none
+        storedAtLocationTextField.layer.borderColor = UIColor.systemGray4.cgColor
+        storedAtLocationTextField.layer.borderWidth = 1.5
+        storedAtLocationTextField.layer.cornerRadius = 12
+        storedAtLocationTextField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 0))
+        storedAtLocationTextField.leftViewMode = .always
+        storedAtLocationTextField.translatesAutoresizingMaskIntoConstraints = false
         
-        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(openPlacesPicker))
-        locationTextField.addGestureRecognizer(tapGesture)
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(openStoredAtPlacesPicker))
+        storedAtLocationTextField.addGestureRecognizer(tapGesture)
         
         let searchIcon = UIImageView(image: UIImage(systemName: "magnifyingglass"))
         searchIcon.tintColor = .systemOrange
@@ -253,19 +289,55 @@ final class EditPostViewController: UIViewController {
         let iconContainer = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 30))
         searchIcon.frame = CGRect(x: 10, y: 5, width: 20, height: 20)
         iconContainer.addSubview(searchIcon)
-        locationTextField.rightView = iconContainer
-        locationTextField.rightViewMode = .always
+        storedAtLocationTextField.rightView = iconContainer
+        storedAtLocationTextField.rightViewMode = .always
         
-        contentView.addSubview(locationTextField)
+        contentView.addSubview(storedAtLocationTextField)
         
         // Current location button
-        currentLocationButton = UIButton(type: .system)
-        currentLocationButton.setTitle("📍 Use Current Location", for: .normal)
-        currentLocationButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
-        currentLocationButton.setTitleColor(.systemBlue, for: .normal)
-        currentLocationButton.addTarget(self, action: #selector(useCurrentLocation), for: .touchUpInside)
-        currentLocationButton.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(currentLocationButton)
+        currentStoredAtLocationButton = UIButton(type: .system)
+        currentStoredAtLocationButton.setTitle("📍 Use Current Location", for: .normal)
+        currentStoredAtLocationButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
+        currentStoredAtLocationButton.setTitleColor(.systemBlue, for: .normal)
+        currentStoredAtLocationButton.addTarget(self, action: #selector(useCurrentStoredAtLocation), for: .touchUpInside)
+        currentStoredAtLocationButton.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(currentStoredAtLocationButton)
+    }
+    
+    private func setupFoundAtLocationField() {
+        foundAtLocationTextField.placeholder = "Tap to search location 📍 (Optional)"
+        foundAtLocationTextField.font = .systemFont(ofSize: 17)
+        foundAtLocationTextField.backgroundColor = .secondarySystemBackground
+        foundAtLocationTextField.borderStyle = .none
+        foundAtLocationTextField.layer.borderColor = UIColor.systemGray4.cgColor
+        foundAtLocationTextField.layer.borderWidth = 1.5
+        foundAtLocationTextField.layer.cornerRadius = 12
+        foundAtLocationTextField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 0))
+        foundAtLocationTextField.leftViewMode = .always
+        foundAtLocationTextField.translatesAutoresizingMaskIntoConstraints = false
+        
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(openFoundAtPlacesPicker))
+        foundAtLocationTextField.addGestureRecognizer(tapGesture)
+        
+        let searchIcon = UIImageView(image: UIImage(systemName: "magnifyingglass"))
+        searchIcon.tintColor = .systemOrange
+        searchIcon.contentMode = .scaleAspectFit
+        let iconContainer = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 30))
+        searchIcon.frame = CGRect(x: 10, y: 5, width: 20, height: 20)
+        iconContainer.addSubview(searchIcon)
+        foundAtLocationTextField.rightView = iconContainer
+        foundAtLocationTextField.rightViewMode = .always
+        
+        contentView.addSubview(foundAtLocationTextField)
+        
+        // Current location button
+        currentFoundAtLocationButton = UIButton(type: .system)
+        currentFoundAtLocationButton.setTitle("📍 Use Current Location", for: .normal)
+        currentFoundAtLocationButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
+        currentFoundAtLocationButton.setTitleColor(.systemBlue, for: .normal)
+        currentFoundAtLocationButton.addTarget(self, action: #selector(useCurrentFoundAtLocation), for: .touchUpInside)
+        currentFoundAtLocationButton.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(currentFoundAtLocationButton)
     }
     
     private func setupButtons() {
@@ -286,49 +358,262 @@ final class EditPostViewController: UIViewController {
         contentView.addSubview(cancelButton)
     }
     
-    private func setupImageView() {
-        imageView.contentMode = .scaleAspectFill
-        imageView.clipsToBounds = true
-        imageView.backgroundColor = .secondarySystemBackground
-        imageView.layer.cornerRadius = 12
-        imageView.isHidden = true
-        imageView.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(imageView)
+    private func setupImagePickerUI() {
+        // Configure scroll view for horizontal scrolling
+        imagesScrollView.showsHorizontalScrollIndicator = true
+        imagesScrollView.isHidden = true // Initially hidden
+        imagesScrollView.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(imagesScrollView)
         
-        changeImageButton.setTitle("Change Photo", for: .normal)
-        changeImageButton.backgroundColor = .secondarySystemBackground
-        changeImageButton.setTitleColor(.systemOrange, for: .normal)
-        changeImageButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
-        changeImageButton.layer.borderColor = UIColor.systemOrange.cgColor
-        changeImageButton.layer.borderWidth = 1.5
-        changeImageButton.layer.cornerRadius = 12
-        changeImageButton.translatesAutoresizingMaskIntoConstraints = false
-        changeImageButton.addTarget(self, action: #selector(changeImageTapped), for: .touchUpInside)
-        contentView.addSubview(changeImageButton)
+        // Configure stack view for images
+        imagesStackView.axis = .horizontal
+        imagesStackView.spacing = 10
+        imagesStackView.alignment = .center
+        imagesStackView.translatesAutoresizingMaskIntoConstraints = false
+        imagesScrollView.addSubview(imagesStackView)
+        
+        NSLayoutConstraint.activate([
+            imagesStackView.topAnchor.constraint(equalTo: imagesScrollView.topAnchor),
+            imagesStackView.leadingAnchor.constraint(equalTo: imagesScrollView.leadingAnchor),
+            imagesStackView.trailingAnchor.constraint(equalTo: imagesScrollView.trailingAnchor),
+            imagesStackView.bottomAnchor.constraint(equalTo: imagesScrollView.bottomAnchor),
+            imagesStackView.heightAnchor.constraint(equalTo: imagesScrollView.heightAnchor)
+        ])
+        
+        // Create height constraint for animation
+        imagesScrollViewHeightConstraint = imagesScrollView.heightAnchor.constraint(equalToConstant: 0)
+        imagesScrollViewHeightConstraint.isActive = true
+        
+        // Configure add image button
+        addImageButton.setTitle("📷 Add Photo", for: .normal)
+        addImageButton.setTitleColor(.systemOrange, for: .normal)
+        addImageButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+        addImageButton.backgroundColor = .secondarySystemBackground
+        addImageButton.layer.borderColor = UIColor.systemOrange.cgColor
+        addImageButton.layer.borderWidth = 1.5
+        addImageButton.layer.cornerRadius = 12
+        addImageButton.addTarget(self, action: #selector(addImageTapped), for: .touchUpInside)
+        addImageButton.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(addImageButton)
     }
     
     private func populateFields() {
         titleTextField.text = item.title
         descriptionTextView.text = item.description
-        locationTextField.text = item.location
+        storedAtLocationTextField.text = item.storedAtLocation
+        foundAtLocationTextField.text = item.foundAtLocation
         contactTextField.text = item.contact
         
-        selectedPlaceName = item.location
-        selectedLatitude = item.latitude
-        selectedLongitude = item.longitude
+        selectedStoredAtPlaceName = item.storedAtLocation
+        selectedStoredAtLatitude = item.storedAtLatitude
+        selectedStoredAtLongitude = item.storedAtLongitude
         
-        // Load existing image (first image from the array)
-        if let imageURL = item.previewImageURL, let url = URL(string: imageURL) {
-            URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-                if let data = data, let image = UIImage(data: data) {
-                    DispatchQueue.main.async {
-                        self?.imageView.image = image
-                        self?.imageView.isHidden = false
-                        self?.changeImageButton.isHidden = true
+        selectedFoundAtPlaceName = item.foundAtLocation
+        selectedFoundAtLatitude = item.foundAtLatitude
+        selectedFoundAtLongitude = item.foundAtLongitude
+        
+        // Load existing images from URLs
+        if let imageURLs = item.imageURLs, !imageURLs.isEmpty {
+            existingImageURLs = imageURLs
+            let dispatchGroup = DispatchGroup()
+            var loadedImages: [(index: Int, image: UIImage)] = []
+            
+            for (index, urlString) in imageURLs.enumerated() {
+                guard let url = URL(string: urlString) else { continue }
+                dispatchGroup.enter()
+                
+                URLSession.shared.dataTask(with: url) { data, _, _ in
+                    defer { dispatchGroup.leave() }
+                    if let data = data, let image = UIImage(data: data) {
+                        loadedImages.append((index, image))
                     }
-                }
-            }.resume()
+                }.resume()
+            }
+            
+            dispatchGroup.notify(queue: .main) { [weak self] in
+                // Sort by index to maintain order
+                let sortedImages = loadedImages.sorted(by: { $0.index < $1.index }).map({ $0.image })
+                self?.selectedImages = sortedImages
+                self?.updateImagesDisplay()
+            }
         }
+    }
+    
+    private func updateImagesDisplay() {
+        // Clear existing thumbnails
+        imagesStackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        
+        // Add thumbnails for each selected image
+        for (index, image) in selectedImages.enumerated() {
+            let container = UIView()
+            container.translatesAutoresizingMaskIntoConstraints = false
+            container.tag = index
+            
+            let imageView = UIImageView(image: image)
+            imageView.contentMode = .scaleAspectFill
+            imageView.clipsToBounds = true
+            imageView.layer.cornerRadius = 8
+            imageView.translatesAutoresizingMaskIntoConstraints = false
+            imageView.isUserInteractionEnabled = true
+            container.addSubview(imageView)
+            
+            // Add long press gesture for drag-to-reorder
+            let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleImageLongPress(_:)))
+            longPress.minimumPressDuration = 0.3
+            container.addGestureRecognizer(longPress)
+            
+            // Remove button
+            let removeButton = UIButton(type: .system)
+            removeButton.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
+            removeButton.tintColor = .systemRed
+            removeButton.backgroundColor = .white
+            removeButton.layer.cornerRadius = 12
+            removeButton.tag = index
+            removeButton.addTarget(self, action: #selector(removeImage(_:)), for: .touchUpInside)
+            removeButton.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(removeButton)
+            
+            // First image badge
+            if index == 0 {
+                let badge = UILabel()
+                badge.text = "Preview"
+                badge.font = .systemFont(ofSize: 10, weight: .semibold)
+                badge.textColor = .white
+                badge.backgroundColor = .systemOrange
+                badge.textAlignment = .center
+                badge.layer.cornerRadius = 4
+                badge.clipsToBounds = true
+                badge.translatesAutoresizingMaskIntoConstraints = false
+                container.addSubview(badge)
+                
+                NSLayoutConstraint.activate([
+                    badge.topAnchor.constraint(equalTo: container.topAnchor, constant: 4),
+                    badge.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 4),
+                    badge.widthAnchor.constraint(equalToConstant: 55),
+                    badge.heightAnchor.constraint(equalToConstant: 16)
+                ])
+            }
+            
+            NSLayoutConstraint.activate([
+                imageView.topAnchor.constraint(equalTo: container.topAnchor),
+                imageView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                imageView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                imageView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+                imageView.widthAnchor.constraint(equalToConstant: 100),
+                imageView.heightAnchor.constraint(equalToConstant: 100),
+                
+                removeButton.topAnchor.constraint(equalTo: container.topAnchor, constant: -8),
+                removeButton.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: 8),
+                removeButton.widthAnchor.constraint(equalToConstant: 24),
+                removeButton.heightAnchor.constraint(equalToConstant: 24)
+            ])
+            
+            imagesStackView.addArrangedSubview(container)
+        }
+        
+        // Show/hide scroll view based on whether we have images
+        let hasImages = !selectedImages.isEmpty
+        imagesScrollView.isHidden = !hasImages
+        
+        // Animate height change (extra 16px for remove button overflow)
+        UIView.animate(withDuration: 0.3) {
+            self.imagesScrollViewHeightConstraint.constant = hasImages ? 116 : 0
+            self.view.layoutIfNeeded()
+        }
+        
+        // Update button text
+        if selectedImages.count >= maxImages {
+            addImageButton.setTitle("📷 Max \(maxImages) Photos", for: .normal)
+            addImageButton.isEnabled = false
+            addImageButton.alpha = 0.5
+        } else {
+            addImageButton.setTitle("📷 Add Photo (\(selectedImages.count)/\(maxImages))", for: .normal)
+            addImageButton.isEnabled = true
+            addImageButton.alpha = 1.0
+        }
+        
+        // Mark that images have been changed
+        imagesChanged = true
+    }
+    
+    @objc private func handleImageLongPress(_ gesture: UILongPressGestureRecognizer) {
+        guard let containerView = gesture.view else { return }
+        let location = gesture.location(in: imagesStackView)
+        
+        switch gesture.state {
+        case .began:
+            let generator = UIImpactFeedbackGenerator(style: .medium)
+            generator.impactOccurred()
+            
+            UIView.animate(withDuration: 0.2) {
+                containerView.transform = CGAffineTransform(scaleX: 1.1, y: 1.1)
+                containerView.alpha = 0.8
+                containerView.layer.shadowColor = UIColor.black.cgColor
+                containerView.layer.shadowOpacity = 0.5
+                containerView.layer.shadowRadius = 8
+                containerView.layer.shadowOffset = CGSize(width: 0, height: 4)
+            }
+            
+        case .changed:
+            var targetIndex: Int?
+            for (index, view) in imagesStackView.arrangedSubviews.enumerated() {
+                let frame = view.frame
+                if location.x < frame.midX && index == 0 {
+                    targetIndex = 0
+                    break
+                } else if location.x > frame.midX && location.x < frame.maxX + (imagesStackView.spacing / 2) {
+                    targetIndex = index
+                    break
+                } else if location.x > frame.maxX && index == imagesStackView.arrangedSubviews.count - 1 {
+                    targetIndex = index
+                    break
+                }
+            }
+            
+            if let targetIndex = targetIndex, targetIndex != containerView.tag {
+                let currentIndex = containerView.tag
+                let imageToMove = selectedImages[currentIndex]
+                selectedImages.remove(at: currentIndex)
+                selectedImages.insert(imageToMove, at: targetIndex)
+                
+                // Animate the reorder without rebuilding views
+                UIView.animate(withDuration: 0.3) {
+                    self.imagesStackView.removeArrangedSubview(containerView)
+                    self.imagesStackView.insertArrangedSubview(containerView, at: targetIndex)
+                    containerView.tag = targetIndex
+                    
+                    for (index, view) in self.imagesStackView.arrangedSubviews.enumerated() {
+                        view.tag = index
+                    }
+                    
+                    self.imagesStackView.layoutIfNeeded()
+                }
+            }
+            
+        case .ended, .cancelled:
+            UIView.animate(withDuration: 0.2) {
+                containerView.transform = .identity
+                containerView.alpha = 1.0
+                containerView.layer.shadowOpacity = 0
+            }
+            
+            // Update the display to refresh preview badges
+            updateImagesDisplay()
+            
+        default:
+            break
+        }
+    }
+    
+    @objc private func removeImage(_ sender: UIButton) {
+        let index = sender.tag
+        guard index < selectedImages.count else { return }
+        selectedImages.remove(at: index)
+        // Also remove from existing URLs if within range
+        if index < existingImageURLs.count {
+            existingImageURLs.remove(at: index)
+        }
+        updateImagesDisplay()
     }
     
     private func setupKeyboardObservers() {
@@ -356,11 +641,13 @@ final class EditPostViewController: UIViewController {
     @objc private func saveTapped() {
         guard let title = titleTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
               let description = descriptionTextView.text?.trimmingCharacters(in: .whitespacesAndNewlines), !description.isEmpty,
-              let location = locationTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines), !location.isEmpty,
+              let storedAtLocation = storedAtLocationTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines), !storedAtLocation.isEmpty,
               let docID = item.documentID else {
-            showAlert(title: "Missing Info", message: "Please fill in all required fields (Title, Description, Location)")
+            showAlert(title: "Missing Info", message: "Please fill in all required fields (Title, Description, Stored At Location)")
             return
         }
+        
+        let foundAtLocation = foundAtLocationTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines)
         
         saveButton.isEnabled = false
         saveButton.setTitle("Saving...", for: .normal)
@@ -369,26 +656,40 @@ final class EditPostViewController: UIViewController {
         var updateData: [String: Any] = [
             "title": title,
             "description": description,
-            "location": location
+            "storedAtLocation": storedAtLocation
         ]
+        
+        // Add optional found at location
+        if let foundAt = foundAtLocation, !foundAt.isEmpty {
+            updateData["foundAtLocation"] = foundAt
+        }
         
         if let contact = contactTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines), !contact.isEmpty {
             updateData["contact"] = contact
         }
         
-        if let lat = selectedLatitude, let lon = selectedLongitude {
-            updateData["latitude"] = lat
-            updateData["longitude"] = lon
+        // Add stored at coordinates if available
+        if let lat = selectedStoredAtLatitude, let lon = selectedStoredAtLongitude {
+            updateData["storedAtLatitude"] = lat
+            updateData["storedAtLongitude"] = lon
+        }
+        
+        // Add found at coordinates if available
+        if let lat = selectedFoundAtLatitude, let lon = selectedFoundAtLongitude {
+            updateData["foundAtLatitude"] = lat
+            updateData["foundAtLongitude"] = lon
         }
         
         // Handle image upload if changed
-        if imageChanged, let image = selectedImage {
-            uploadImage(image) { [weak self] result in
+        if imagesChanged {
+            uploadImages { [weak self] result in
                 guard let self = self else { return }
                 
                 switch result {
-                case .success(let imageURL):
-                    updateData["imageURL"] = imageURL
+                case .success(let imageURLs):
+                    if !imageURLs.isEmpty {
+                        updateData["imageURLs"] = imageURLs
+                    }
                     self.updateFirestore(docID: docID, data: updateData)
                 case .failure(let error):
                     self.saveButton.isEnabled = true
@@ -418,27 +719,53 @@ final class EditPostViewController: UIViewController {
         }
     }
     
-    private func uploadImage(_ image: UIImage, completion: @escaping (Result<String, Error>) -> Void) {
-        guard let imageData = image.jpegData(compressionQuality: 0.6) else {
-            completion(.failure(NSError(domain: "", code: -1, userInfo: [NSLocalizedDescriptionKey: "Failed to process image"])))
+    private func uploadImages(completion: @escaping (Result<[String], Error>) -> Void) {
+        guard !selectedImages.isEmpty else {
+            // If no new images, keep existing URLs
+            completion(.success(existingImageURLs))
             return
         }
         
-        let filename = UUID().uuidString + ".jpg"
-        let storageRef = storage.reference().child("item_images/\(filename)")
+        var uploadedURLsByIndex: [Int: String] = [:]
+        let dispatchGroup = DispatchGroup()
+        var uploadError: Error?
+        let syncQueue = DispatchQueue(label: "com.hoofoundit.imageUpload")
         
-        storageRef.putData(imageData, metadata: nil) { metadata, error in
-            if let error = error {
-                completion(.failure(error))
-                return
+        for (index, image) in selectedImages.enumerated() {
+            dispatchGroup.enter()
+            
+            guard let imageData = image.jpegData(compressionQuality: 0.7) else {
+                dispatchGroup.leave()
+                continue
             }
             
-            storageRef.downloadURL { url, error in
+            let filename = "\(UUID().uuidString)_\(index).jpg"
+            let storageRef = storage.reference().child("item_images").child(filename)
+            
+            storageRef.putData(imageData, metadata: nil) { metadata, error in
                 if let error = error {
-                    completion(.failure(error))
-                } else if let url = url {
-                    completion(.success(url.absoluteString))
+                    syncQueue.sync { uploadError = error }
+                    dispatchGroup.leave()
+                    return
                 }
+                
+                storageRef.downloadURL { url, error in
+                    if let error = error {
+                        syncQueue.sync { uploadError = error }
+                    } else if let urlString = url?.absoluteString {
+                        syncQueue.sync { uploadedURLsByIndex[index] = urlString }
+                    }
+                    dispatchGroup.leave()
+                }
+            }
+        }
+        
+        dispatchGroup.notify(queue: .main) {
+            if let error = uploadError {
+                completion(.failure(error))
+            } else {
+                let orderedURLs = (0..<self.selectedImages.count).compactMap { uploadedURLsByIndex[$0] }
+                completion(.success(orderedURLs))
             }
         }
     }
@@ -447,8 +774,10 @@ final class EditPostViewController: UIViewController {
         dismiss(animated: true)
     }
     
-    @objc private func changeImageTapped() {
-        let alert = UIAlertController(title: "Change Photo", message: "Choose an option", preferredStyle: .actionSheet)
+    @objc private func addImageTapped() {
+        guard selectedImages.count < maxImages else { return }
+        
+        let alert = UIAlertController(title: "Add Photo", message: "Choose an option", preferredStyle: .actionSheet)
         
         alert.addAction(UIAlertAction(title: "Take Photo", style: .default) { [weak self] _ in
             self?.presentImagePicker(sourceType: .camera)
@@ -460,10 +789,16 @@ final class EditPostViewController: UIViewController {
         
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = addImageButton
+            popover.sourceRect = addImageButton.bounds
+        }
+        
         present(alert, animated: true)
     }
     
-    @objc private func openPlacesPicker() {
+    @objc private func openStoredAtPlacesPicker() {
+        currentLocationFieldType = .storedAt
         let autocompleteController = GMSAutocompleteViewController()
         autocompleteController.delegate = self
         
@@ -473,7 +808,36 @@ final class EditPostViewController: UIViewController {
         present(autocompleteController, animated: true)
     }
     
-    @objc private func useCurrentLocation() {
+    @objc private func openFoundAtPlacesPicker() {
+        currentLocationFieldType = .foundAt
+        let autocompleteController = GMSAutocompleteViewController()
+        autocompleteController.delegate = self
+        
+        let fields: GMSPlaceField = [.name, .formattedAddress, .coordinate]
+        autocompleteController.placeFields = fields
+        
+        present(autocompleteController, animated: true)
+    }
+    
+    @objc private func useCurrentStoredAtLocation() {
+        currentLocationFieldType = .storedAt
+        let status = locationManager.authorizationStatus
+        
+        switch status {
+        case .notDetermined:
+            locationManager.requestWhenInUseAuthorization()
+        case .restricted, .denied:
+            showAlert(title: "Location Access Denied",
+                     message: "Please enable location access in Settings to use this feature.")
+        case .authorizedWhenInUse, .authorizedAlways:
+            locationManager.requestLocation()
+        @unknown default:
+            break
+        }
+    }
+    
+    @objc private func useCurrentFoundAtLocation() {
+        currentLocationFieldType = .foundAt
         let status = locationManager.authorizationStatus
         
         switch status {
@@ -510,13 +874,17 @@ extension EditPostViewController: UIImagePickerControllerDelegate, UINavigationC
     func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
         picker.dismiss(animated: true)
         
-        guard let image = info[.originalImage] as? UIImage else { return }
+        var pickedImage: UIImage?
+        if let editedImage = info[.editedImage] as? UIImage {
+            pickedImage = editedImage
+        } else if let originalImage = info[.originalImage] as? UIImage {
+            pickedImage = originalImage
+        }
         
-        selectedImage = image
-        imageChanged = true
-        imageView.image = image
-        imageView.isHidden = false
-        changeImageButton.isHidden = true
+        if let image = pickedImage, selectedImages.count < maxImages {
+            selectedImages.append(image)
+            updateImagesDisplay()
+        }
     }
 }
 
@@ -524,12 +892,22 @@ extension EditPostViewController: UIImagePickerControllerDelegate, UINavigationC
 extension EditPostViewController: GMSAutocompleteViewControllerDelegate {
     func viewController(_ viewController: GMSAutocompleteViewController, didAutocompleteWith place: GMSPlace) {
         let locationName = place.name ?? place.formattedAddress ?? "Unknown Location"
-        locationTextField.text = locationName
-        selectedPlaceName = locationName
-        
         let coordinate = place.coordinate
-        selectedLatitude = coordinate.latitude
-        selectedLongitude = coordinate.longitude
+        
+        // Store coordinates based on which field is being edited
+        switch currentLocationFieldType {
+        case .storedAt:
+            storedAtLocationTextField.text = locationName
+            selectedStoredAtPlaceName = locationName
+            selectedStoredAtLatitude = coordinate.latitude
+            selectedStoredAtLongitude = coordinate.longitude
+            
+        case .foundAt:
+            foundAtLocationTextField.text = locationName
+            selectedFoundAtPlaceName = locationName
+            selectedFoundAtLatitude = coordinate.latitude
+            selectedFoundAtLongitude = coordinate.longitude
+        }
         
         dismiss(animated: true)
     }
@@ -548,12 +926,12 @@ extension EditPostViewController: CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.first else { return }
         
-        selectedLatitude = location.coordinate.latitude
-        selectedLongitude = location.coordinate.longitude
-        
         let geocoder = CLGeocoder()
         geocoder.reverseGeocodeLocation(location) { [weak self] placemarks, error in
             guard let self = self else { return }
+            
+            let coord = location.coordinate
+            var locationName = "Current Location"
             
             if let placemark = placemarks?.first {
                 var locationParts: [String] = []
@@ -565,9 +943,25 @@ extension EditPostViewController: CLLocationManagerDelegate {
                     locationParts.append(locality)
                 }
                 
-                let locationName = locationParts.joined(separator: ", ")
-                self.locationTextField.text = locationName.isEmpty ? "Current Location" : locationName
-                self.selectedPlaceName = self.locationTextField.text
+                locationName = locationParts.joined(separator: ", ")
+                if locationName.isEmpty {
+                    locationName = "Current Location"
+                }
+            }
+            
+            // Update the appropriate field based on current type
+            switch self.currentLocationFieldType {
+            case .storedAt:
+                self.storedAtLocationTextField.text = locationName
+                self.selectedStoredAtPlaceName = locationName
+                self.selectedStoredAtLatitude = coord.latitude
+                self.selectedStoredAtLongitude = coord.longitude
+                
+            case .foundAt:
+                self.foundAtLocationTextField.text = locationName
+                self.selectedFoundAtPlaceName = locationName
+                self.selectedFoundAtLatitude = coord.latitude
+                self.selectedFoundAtLongitude = coord.longitude
             }
         }
     }

@@ -20,7 +20,8 @@ final class ItemDetailViewController: UIViewController {
     private let titleLabel = UILabel()
     private let verifiedBadge = UIButton(type: .system)
     private let statusLabel = UILabel()
-    private let locationLabel = UILabel()
+    private let storedAtLocationLabel = UILabel()
+    private let foundAtLocationLabel = UILabel()
     private let dateLabel = UILabel()
     private let descriptionLabel = UILabel()
     private let contactLabel = UILabel()
@@ -102,11 +103,19 @@ final class ItemDetailViewController: UIViewController {
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(statusLabel)
         
-        // Location label
-        locationLabel.font = .systemFont(ofSize: 16)
-        locationLabel.textColor = .secondaryLabel
-        locationLabel.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(locationLabel)
+        // Stored At Location label
+        storedAtLocationLabel.font = .systemFont(ofSize: 16)
+        storedAtLocationLabel.textColor = .secondaryLabel
+        storedAtLocationLabel.numberOfLines = 0
+        storedAtLocationLabel.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(storedAtLocationLabel)
+        
+        // Found At Location label (optional)
+        foundAtLocationLabel.font = .systemFont(ofSize: 16)
+        foundAtLocationLabel.textColor = .secondaryLabel
+        foundAtLocationLabel.numberOfLines = 0
+        foundAtLocationLabel.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(foundAtLocationLabel)
         
         // Date label
         dateLabel.font = .systemFont(ofSize: 16)
@@ -166,11 +175,15 @@ final class ItemDetailViewController: UIViewController {
             statusLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
             statusLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
             
-            locationLabel.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 12),
-            locationLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
-            locationLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
+            storedAtLocationLabel.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 12),
+            storedAtLocationLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
+            storedAtLocationLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
             
-            dateLabel.topAnchor.constraint(equalTo: locationLabel.bottomAnchor, constant: 8),
+            foundAtLocationLabel.topAnchor.constraint(equalTo: storedAtLocationLabel.bottomAnchor, constant: 8),
+            foundAtLocationLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
+            foundAtLocationLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
+            
+            dateLabel.topAnchor.constraint(equalTo: foundAtLocationLabel.bottomAnchor, constant: 8),
             dateLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
             dateLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
             
@@ -193,7 +206,15 @@ final class ItemDetailViewController: UIViewController {
     private func configure() {
         titleLabel.text = item.title
         verifiedBadge.isHidden = !item.isVerifiedUVA
-        locationLabel.text = "📍 \(item.location)"
+        storedAtLocationLabel.text = "📦 Stored at: \(item.storedAtLocation)"
+        
+        if let foundAt = item.foundAtLocation {
+            foundAtLocationLabel.text = "📍 Found at: \(foundAt)"
+            foundAtLocationLabel.isHidden = false
+        } else {
+            foundAtLocationLabel.isHidden = true
+        }
+        
         dateLabel.text = "📅 \(item.date)"
         descriptionLabel.text = item.description
         

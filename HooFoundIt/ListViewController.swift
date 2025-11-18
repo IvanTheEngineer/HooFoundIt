@@ -6,6 +6,7 @@
 import UIKit
 import FirebaseAuth
 import FirebaseFirestore
+import CoreLocation
 
 final class ListViewController: UIViewController {
 
@@ -14,6 +15,10 @@ final class ListViewController: UIViewController {
     private var allItems: [LostItem] = []
     private var filteredItems: [LostItem] = []
     private let refreshControl = UIRefreshControl()
+    
+    // Location for distance filtering
+    private let locationManager = CLLocationManager()
+    private var currentUserLocation: CLLocation?
     
     private enum SortOption {
         case dateNewest
@@ -29,6 +34,7 @@ final class ListViewController: UIViewController {
         title = "Lost Items"
         view.backgroundColor = .systemBackground
         
+        setupLocationManager()
         setupSearchBar()
         setupTableView()
         setupNavigationBar()
@@ -41,6 +47,13 @@ final class ListViewController: UIViewController {
             name: .lostItemsDidUpdate,
             object: nil
         )
+    }
+    
+    private func setupLocationManager() {
+        locationManager.delegate = self
+        locationManager.desiredAccuracy = kCLLocationAccuracyBest
+        locationManager.requestWhenInUseAuthorization()
+        locationManager.startUpdatingLocation()
     }
     
     deinit {
@@ -120,7 +133,8 @@ final class ListViewController: UIViewController {
             filteredItems = filteredItems.filter { item in
                 item.title.localizedCaseInsensitiveContains(searchText) ||
                 item.description.localizedCaseInsensitiveContains(searchText) ||
-                item.location.localizedCaseInsensitiveContains(searchText)
+                item.storedAtLocation.localizedCaseInsensitiveContains(searchText) ||
+                (item.foundAtLocation?.localizedCaseInsensitiveContains(searchText) ?? false)
             }
         }
         
@@ -197,6 +211,37 @@ final class ListViewController: UIViewController {
             self?.applyFilter(nil)
         })
         
+        // Time submenu
+        alert.addAction(UIAlertAction(title: "Time", style: .default) { [weak self] _ in
+            self?.showTimeFilterOptions()
+        })
+        
+        // Location submenu
+        alert.addAction(UIAlertAction(title: "Location", style: .default) { [weak self] _ in
+            self?.showLocationFilterOptions()
+        })
+        
+        // Status submenu
+        alert.addAction(UIAlertAction(title: "Status", style: .default) { [weak self] _ in
+            self?.showStatusFilterOptions()
+        })
+        
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        
+        if let popover = alert.popoverPresentationController {
+            popover.barButtonItem = navigationItem.rightBarButtonItems?.last
+        }
+        
+        present(alert, animated: true)
+    }
+    
+    private func showTimeFilterOptions() {
+        let alert = UIAlertController(title: "Filter by Time", message: "Choose time period", preferredStyle: .actionSheet)
+        
+        alert.addAction(UIAlertAction(title: "Today", style: .default) { [weak self] _ in
+            self?.applyFilter(.today)
+        })
+        
         alert.addAction(UIAlertAction(title: "This Week", style: .default) { [weak self] _ in
             self?.applyFilter(.thisWeek)
         })
@@ -205,9 +250,19 @@ final class ListViewController: UIViewController {
             self?.applyFilter(.thisMonth)
         })
         
-        alert.addAction(UIAlertAction(title: "Has Image", style: .default) { [weak self] _ in
-            self?.applyFilter(.hasImage)
+        alert.addAction(UIAlertAction(title: "Back", style: .cancel) { [weak self] _ in
+            self?.showFilterOptions()
         })
+        
+        if let popover = alert.popoverPresentationController {
+            popover.barButtonItem = navigationItem.rightBarButtonItems?.last
+        }
+        
+        present(alert, animated: true)
+    }
+    
+    private func showStatusFilterOptions() {
+        let alert = UIAlertController(title: "Filter by Status", message: "Choose claim status", preferredStyle: .actionSheet)
         
         alert.addAction(UIAlertAction(title: "Unclaimed", style: .default) { [weak self] _ in
             self?.applyFilter(.unclaimed)
@@ -221,7 +276,46 @@ final class ListViewController: UIViewController {
             self?.applyFilter(.claimed)
         })
         
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Back", style: .cancel) { [weak self] _ in
+            self?.showFilterOptions()
+        })
+        
+        if let popover = alert.popoverPresentationController {
+            popover.barButtonItem = navigationItem.rightBarButtonItems?.last
+        }
+        
+        present(alert, animated: true)
+    }
+    
+    private func showLocationFilterOptions() {
+        guard currentUserLocation != nil else {
+            let alert = UIAlertController(
+                title: "Location Required",
+                message: "Please enable location services to use location-based filtering.",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            present(alert, animated: true)
+            return
+        }
+        
+        let alert = UIAlertController(title: "Filter by Distance", message: "Choose maximum distance", preferredStyle: .actionSheet)
+        
+        alert.addAction(UIAlertAction(title: "Within 1000 ft", style: .default) { [weak self] _ in
+            self?.applyFilter(.within1000Feet)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Within 1 mile", style: .default) { [weak self] _ in
+            self?.applyFilter(.within1Mile)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Within 5 miles", style: .default) { [weak self] _ in
+            self?.applyFilter(.within5Miles)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Back", style: .cancel) { [weak self] _ in
+            self?.showFilterOptions()
+        })
         
         if let popover = alert.popoverPresentationController {
             popover.barButtonItem = navigationItem.rightBarButtonItems?.last
@@ -231,9 +325,12 @@ final class ListViewController: UIViewController {
     }
     
     private enum FilterType {
+        case today
         case thisWeek
         case thisMonth
-        case hasImage
+        case within1000Feet
+        case within1Mile
+        case within5Miles
         case unclaimed
         case pending
         case claimed
@@ -251,6 +348,10 @@ final class ListViewController: UIViewController {
         
         allItems = LostItemsManager.shared.allItems.filter { item in
             switch filter {
+            case .today:
+                guard let itemDate = dateFormatter.date(from: item.date) else { return false }
+                return Calendar.current.isDateInToday(itemDate)
+                
             case .thisWeek:
                 guard let itemDate = dateFormatter.date(from: item.date) else { return false }
                 let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: now)!
@@ -261,8 +362,14 @@ final class ListViewController: UIViewController {
                 let monthAgo = Calendar.current.date(byAdding: .month, value: -1, to: now)!
                 return itemDate >= monthAgo
                 
-            case .hasImage:
-                return item.previewImageURL != nil
+            case .within1000Feet:
+                return self.isItemWithinDistance(item, maxDistance: 304.8) // 1000 ft in meters
+                
+            case .within1Mile:
+                return self.isItemWithinDistance(item, maxDistance: 1609.34) // 1 mile in meters
+                
+            case .within5Miles:
+                return self.isItemWithinDistance(item, maxDistance: 8046.72) // 5 miles in meters
                 
             case .unclaimed:
                 return item.claimStatus == .unclaimed
@@ -276,6 +383,30 @@ final class ListViewController: UIViewController {
         }
         
         applySortAndFilter()
+    }
+    
+    private func isItemWithinDistance(_ item: LostItem, maxDistance: Double) -> Bool {
+        guard let userLocation = currentUserLocation else { return false }
+        
+        // Check stored location first
+        if let lat = item.storedAtLatitude, let lon = item.storedAtLongitude {
+            let itemLocation = CLLocation(latitude: lat, longitude: lon)
+            let distance = userLocation.distance(from: itemLocation)
+            if distance <= maxDistance {
+                return true
+            }
+        }
+        
+        // Also check found location if it exists
+        if let lat = item.foundAtLatitude, let lon = item.foundAtLongitude {
+            let itemLocation = CLLocation(latitude: lat, longitude: lon)
+            let distance = userLocation.distance(from: itemLocation)
+            if distance <= maxDistance {
+                return true
+            }
+        }
+        
+        return false
     }
     
     @objc private func refreshItems() {
@@ -489,7 +620,15 @@ final class LostItemCell: UITableViewCell {
     
     func configure(with item: LostItem) {
         titleLabel.text = item.title
-        locationLabel.text = "📍 \(item.location)"
+        
+        // Show stored at location with optional found at location
+        var locationText = "📦 Stored: \(item.storedAtLocation)"
+        if let foundAt = item.foundAtLocation {
+            locationText += "\n📍 Found: \(foundAt)"
+        }
+        locationLabel.text = locationText
+        locationLabel.numberOfLines = 0
+        
         dateLabel.text = item.date
         descriptionLabel.text = item.description
         
@@ -531,6 +670,34 @@ final class LostItemCell: UITableViewCell {
             itemImageView.isHidden = true
             itemImageView.image = nil
             itemImageView.constraints.first(where: { $0.firstAttribute == .height })?.constant = 0
+        }
+    }
+}
+
+// MARK: - CLLocationManagerDelegate
+extension ListViewController: CLLocationManagerDelegate {
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        if let location = locations.last {
+            currentUserLocation = location
+            // Stop updating once we have a location
+            locationManager.stopUpdatingLocation()
+        }
+    }
+    
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        print("❌ Location error: \(error.localizedDescription)")
+    }
+    
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            locationManager.startUpdatingLocation()
+        case .denied, .restricted:
+            print("⚠️ Location access denied")
+        case .notDetermined:
+            locationManager.requestWhenInUseAuthorization()
+        @unknown default:
+            break
         }
     }
 }

@@ -502,17 +502,20 @@ extension ClaimsViewController: UITableViewDelegate {
             guard let data = snapshot?.data(),
                   let title = data["title"] as? String,
                   let description = data["description"] as? String,
-                  let location = data["location"] as? String,
+                  let storedAtLocation = data["storedAtLocation"] as? String,
                   let date = data["date"] as? String else {
                 print("❌ Error: Missing required fields")
                 self.showAlert(title: "Error", message: "Failed to load item details.")
                 return
             }
             
+            let foundAtLocation = data["foundAtLocation"] as? String
             let contact = data["contact"] as? String
             let imageURLs = data["imageURLs"] as? [String]
-            let latitude = data["latitude"] as? Double
-            let longitude = data["longitude"] as? Double
+            let storedAtLatitude = data["storedAtLatitude"] as? Double
+            let storedAtLongitude = data["storedAtLongitude"] as? Double
+            let foundAtLatitude = data["foundAtLatitude"] as? Double
+            let foundAtLongitude = data["foundAtLongitude"] as? Double
             let posterEmail = data["posterEmail"] as? String
             let claimStatusString = data["claimStatus"] as? String ?? "Unclaimed"
             let claimStatus = ClaimStatus(rawValue: claimStatusString) ?? .unclaimed
@@ -521,13 +524,16 @@ extension ClaimsViewController: UITableViewDelegate {
             let item = LostItem(
                 title: title,
                 description: description,
-                location: location,
+                storedAtLocation: storedAtLocation,
+                foundAtLocation: foundAtLocation,
                 date: date,
                 contact: contact,
                 imageURLs: imageURLs,
                 documentID: claim.itemID,
-                latitude: latitude,
-                longitude: longitude,
+                storedAtLatitude: storedAtLatitude,
+                storedAtLongitude: storedAtLongitude,
+                foundAtLatitude: foundAtLatitude,
+                foundAtLongitude: foundAtLongitude,
                 posterEmail: posterEmail,
                 claimStatus: claimStatus,
                 claimedBy: claimedBy

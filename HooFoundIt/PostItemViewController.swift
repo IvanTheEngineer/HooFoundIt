@@ -23,12 +23,14 @@ final class PostItemViewController: UIViewController {
 
     private let titleTextField = UITextField()
     private let descriptionTextView = UITextView()
-    private let locationTextField = UITextField()
+    private let storedAtLocationTextField = UITextField()
+    private let foundAtLocationTextField = UITextField()
     private let contactTextField = UITextField()
 
     private let titleLabel = UILabel()
     private let descriptionLabel = UILabel()
-    private let locationLabel = UILabel()
+    private let storedAtLocationLabel = UILabel()
+    private let foundAtLocationLabel = UILabel()
     private let contactLabel = UILabel()
     private let imageLabel = UILabel()
 
@@ -50,14 +52,27 @@ final class PostItemViewController: UIViewController {
     private let storage = Storage.storage()
     private let db = Firestore.firestore()
     
-    // Google Places
-    private var selectedPlaceName: String?
-    private var selectedLatitude: Double?
-    private var selectedLongitude: Double?
+    // Google Places - for Stored At location
+    private var selectedStoredAtPlaceName: String?
+    private var selectedStoredAtLatitude: Double?
+    private var selectedStoredAtLongitude: Double?
+    
+    // Google Places - for Found At location (optional)
+    private var selectedFoundAtPlaceName: String?
+    private var selectedFoundAtLatitude: Double?
+    private var selectedFoundAtLongitude: Double?
     
     // Location Manager
     private let locationManager = CLLocationManager()
-    private var currentLocationButton: UIButton!
+    private var currentStoredAtLocationButton: UIButton!
+    private var currentFoundAtLocationButton: UIButton!
+    
+    // Track which location field is being edited
+    private enum LocationFieldType {
+        case storedAt
+        case foundAt
+    }
+    private var currentLocationFieldType: LocationFieldType = .storedAt
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -92,7 +107,8 @@ final class PostItemViewController: UIViewController {
         // Enable/disable all input fields
         titleTextField.isEnabled = isLoggedIn
         descriptionTextView.isEditable = isLoggedIn
-        locationTextField.isEnabled = isLoggedIn
+        storedAtLocationTextField.isEnabled = isLoggedIn
+        foundAtLocationTextField.isEnabled = isLoggedIn
         contactTextField.isEnabled = isLoggedIn
         
         // Enable/disable submit button
@@ -140,9 +156,13 @@ final class PostItemViewController: UIViewController {
         descriptionLabel.font = .systemFont(ofSize: 17, weight: .semibold)
         descriptionLabel.textColor = .label
 
-        locationLabel.text = "Location Lost *"
-        locationLabel.font = .systemFont(ofSize: 17, weight: .semibold)
-        locationLabel.textColor = .label
+        storedAtLocationLabel.text = "Stored At Location *"
+        storedAtLocationLabel.font = .systemFont(ofSize: 17, weight: .semibold)
+        storedAtLocationLabel.textColor = .label
+
+        foundAtLocationLabel.text = "Found At Location (Optional)"
+        foundAtLocationLabel.font = .systemFont(ofSize: 17, weight: .semibold)
+        foundAtLocationLabel.textColor = .label
 
         contactLabel.text = "Contact Info"
         contactLabel.font = .systemFont(ofSize: 17, weight: .semibold)
@@ -152,14 +172,15 @@ final class PostItemViewController: UIViewController {
         imageLabel.font = .systemFont(ofSize: 17, weight: .semibold)
         imageLabel.textColor = .label
 
-        [titleLabel, descriptionLabel, locationLabel, contactLabel, imageLabel].forEach {
+        [titleLabel, descriptionLabel, storedAtLocationLabel, foundAtLocationLabel, contactLabel, imageLabel].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             contentView.addSubview($0)
         }
 
         // Fields with modern styling
         setupTextField(titleTextField, placeholder: "e.g., iPhone 15 Pro")
-        setupLocationField() // Special setup for location with Places Autocomplete
+        setupStoredAtLocationField() // Special setup for stored at location with Places Autocomplete
+        setupFoundAtLocationField() // Special setup for found at location with Places Autocomplete
         setupTextField(contactTextField, placeholder: "Email or phone number")
 
         // Description box with modern styling
@@ -241,18 +262,36 @@ final class PostItemViewController: UIViewController {
             descriptionTextView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             descriptionTextView.heightAnchor.constraint(equalToConstant: 120),
 
-            // Location
-            locationLabel.topAnchor.constraint(equalTo: descriptionTextView.bottomAnchor, constant: 24),
-            locationLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
-            locationLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+            // Stored At Location
+            storedAtLocationLabel.topAnchor.constraint(equalTo: descriptionTextView.bottomAnchor, constant: 24),
+            storedAtLocationLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            storedAtLocationLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
 
-            locationTextField.topAnchor.constraint(equalTo: locationLabel.bottomAnchor, constant: 10),
-            locationTextField.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
-            locationTextField.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
-            locationTextField.heightAnchor.constraint(equalToConstant: 50),
+            storedAtLocationTextField.topAnchor.constraint(equalTo: storedAtLocationLabel.bottomAnchor, constant: 10),
+            storedAtLocationTextField.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            storedAtLocationTextField.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+            storedAtLocationTextField.heightAnchor.constraint(equalToConstant: 50),
+
+            currentStoredAtLocationButton.topAnchor.constraint(equalTo: storedAtLocationTextField.bottomAnchor, constant: 8),
+            currentStoredAtLocationButton.leadingAnchor.constraint(equalTo: storedAtLocationTextField.leadingAnchor),
+            currentStoredAtLocationButton.heightAnchor.constraint(equalToConstant: 30),
+
+            // Found At Location (Optional)
+            foundAtLocationLabel.topAnchor.constraint(equalTo: currentStoredAtLocationButton.bottomAnchor, constant: 20),
+            foundAtLocationLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            foundAtLocationLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+
+            foundAtLocationTextField.topAnchor.constraint(equalTo: foundAtLocationLabel.bottomAnchor, constant: 10),
+            foundAtLocationTextField.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            foundAtLocationTextField.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
+            foundAtLocationTextField.heightAnchor.constraint(equalToConstant: 50),
+
+            currentFoundAtLocationButton.topAnchor.constraint(equalTo: foundAtLocationTextField.bottomAnchor, constant: 8),
+            currentFoundAtLocationButton.leadingAnchor.constraint(equalTo: foundAtLocationTextField.leadingAnchor),
+            currentFoundAtLocationButton.heightAnchor.constraint(equalToConstant: 30),
 
             // Contact
-            contactLabel.topAnchor.constraint(equalTo: currentLocationButton.bottomAnchor, constant: 16),
+            contactLabel.topAnchor.constraint(equalTo: currentFoundAtLocationButton.bottomAnchor, constant: 20),
             contactLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             contactLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
 
@@ -308,22 +347,22 @@ final class PostItemViewController: UIViewController {
         contentView.addSubview(textField)
     }
     
-    private func setupLocationField() {
-        locationTextField.placeholder = "Tap to search location 📍"
-        locationTextField.font = .systemFont(ofSize: 17)
-        locationTextField.backgroundColor = .secondarySystemBackground
-        locationTextField.borderStyle = .none
-        locationTextField.layer.borderColor = UIColor.systemGray4.cgColor
-        locationTextField.layer.borderWidth = 1.5
-        locationTextField.layer.cornerRadius = 12
-        locationTextField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 0))
-        locationTextField.leftViewMode = .always
-        locationTextField.translatesAutoresizingMaskIntoConstraints = false
+    private func setupStoredAtLocationField() {
+        storedAtLocationTextField.placeholder = "Tap to search location 📍"
+        storedAtLocationTextField.font = .systemFont(ofSize: 17)
+        storedAtLocationTextField.backgroundColor = .secondarySystemBackground
+        storedAtLocationTextField.borderStyle = .none
+        storedAtLocationTextField.layer.borderColor = UIColor.systemGray4.cgColor
+        storedAtLocationTextField.layer.borderWidth = 1.5
+        storedAtLocationTextField.layer.cornerRadius = 12
+        storedAtLocationTextField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 0))
+        storedAtLocationTextField.leftViewMode = .always
+        storedAtLocationTextField.translatesAutoresizingMaskIntoConstraints = false
         
         // Make it read-only and tappable
-        locationTextField.isUserInteractionEnabled = true
-        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(openPlacesPicker))
-        locationTextField.addGestureRecognizer(tapGesture)
+        storedAtLocationTextField.isUserInteractionEnabled = true
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(openStoredAtPlacesPicker))
+        storedAtLocationTextField.addGestureRecognizer(tapGesture)
         
         // Add a search icon on the right
         let searchIcon = UIImageView(image: UIImage(systemName: "magnifyingglass"))
@@ -332,34 +371,82 @@ final class PostItemViewController: UIViewController {
         let iconContainer = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 30))
         searchIcon.frame = CGRect(x: 10, y: 5, width: 20, height: 20)
         iconContainer.addSubview(searchIcon)
-        locationTextField.rightView = iconContainer
-        locationTextField.rightViewMode = .always
+        storedAtLocationTextField.rightView = iconContainer
+        storedAtLocationTextField.rightViewMode = .always
         
-        contentView.addSubview(locationTextField)
+        contentView.addSubview(storedAtLocationTextField)
         
         // Add "Use Current Location" button
-        currentLocationButton = UIButton(type: .system)
-        currentLocationButton.setTitle("📍 Use Current Location", for: .normal)
-        currentLocationButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
-        currentLocationButton.setTitleColor(.systemBlue, for: .normal)
-        currentLocationButton.addTarget(self, action: #selector(useCurrentLocation), for: .touchUpInside)
-        currentLocationButton.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(currentLocationButton)
-        
-        NSLayoutConstraint.activate([
-            currentLocationButton.topAnchor.constraint(equalTo: locationTextField.bottomAnchor, constant: 8),
-            currentLocationButton.leadingAnchor.constraint(equalTo: locationTextField.leadingAnchor),
-            currentLocationButton.heightAnchor.constraint(equalToConstant: 30)
-        ])
+        currentStoredAtLocationButton = UIButton(type: .system)
+        currentStoredAtLocationButton.setTitle("📍 Use Current Location", for: .normal)
+        currentStoredAtLocationButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
+        currentStoredAtLocationButton.setTitleColor(.systemBlue, for: .normal)
+        currentStoredAtLocationButton.addTarget(self, action: #selector(useCurrentStoredAtLocation), for: .touchUpInside)
+        currentStoredAtLocationButton.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(currentStoredAtLocationButton)
         
         // Setup location manager
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
     }
     
-    @objc private func openPlacesPicker() {
-        guard locationTextField.isEnabled else { return }
+    private func setupFoundAtLocationField() {
+        foundAtLocationTextField.placeholder = "Tap to search location 📍"
+        foundAtLocationTextField.font = .systemFont(ofSize: 17)
+        foundAtLocationTextField.backgroundColor = .secondarySystemBackground
+        foundAtLocationTextField.borderStyle = .none
+        foundAtLocationTextField.layer.borderColor = UIColor.systemGray4.cgColor
+        foundAtLocationTextField.layer.borderWidth = 1.5
+        foundAtLocationTextField.layer.cornerRadius = 12
+        foundAtLocationTextField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 0))
+        foundAtLocationTextField.leftViewMode = .always
+        foundAtLocationTextField.translatesAutoresizingMaskIntoConstraints = false
         
+        // Make it read-only and tappable
+        foundAtLocationTextField.isUserInteractionEnabled = true
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(openFoundAtPlacesPicker))
+        foundAtLocationTextField.addGestureRecognizer(tapGesture)
+        
+        // Add a search icon on the right
+        let searchIcon = UIImageView(image: UIImage(systemName: "magnifyingglass"))
+        searchIcon.tintColor = .systemOrange
+        searchIcon.contentMode = .scaleAspectFit
+        let iconContainer = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 30))
+        searchIcon.frame = CGRect(x: 10, y: 5, width: 20, height: 20)
+        iconContainer.addSubview(searchIcon)
+        foundAtLocationTextField.rightView = iconContainer
+        foundAtLocationTextField.rightViewMode = .always
+        
+        contentView.addSubview(foundAtLocationTextField)
+        
+        // Add "Use Current Location" button
+        currentFoundAtLocationButton = UIButton(type: .system)
+        currentFoundAtLocationButton.setTitle("📍 Use Current Location", for: .normal)
+        currentFoundAtLocationButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
+        currentFoundAtLocationButton.setTitleColor(.systemBlue, for: .normal)
+        currentFoundAtLocationButton.addTarget(self, action: #selector(useCurrentFoundAtLocation), for: .touchUpInside)
+        currentFoundAtLocationButton.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(currentFoundAtLocationButton)
+    }
+    
+    @objc private func openStoredAtPlacesPicker() {
+        guard storedAtLocationTextField.isEnabled else { return }
+        
+        currentLocationFieldType = .storedAt
+        let autocompleteController = GMSAutocompleteViewController()
+        autocompleteController.delegate = self
+        
+        // Customize appearance
+        let fields: GMSPlaceField = [.name, .formattedAddress, .coordinate]
+        autocompleteController.placeFields = fields
+        
+        present(autocompleteController, animated: true)
+    }
+    
+    @objc private func openFoundAtPlacesPicker() {
+        guard foundAtLocationTextField.isEnabled else { return }
+        
+        currentLocationFieldType = .foundAt
         let autocompleteController = GMSAutocompleteViewController()
         autocompleteController.delegate = self
         
@@ -407,13 +494,20 @@ final class PostItemViewController: UIViewController {
         for (index, image) in selectedImages.enumerated() {
             let container = UIView()
             container.translatesAutoresizingMaskIntoConstraints = false
+            container.tag = index
             
             let imageView = UIImageView(image: image)
             imageView.contentMode = .scaleAspectFill
             imageView.clipsToBounds = true
             imageView.layer.cornerRadius = 8
             imageView.translatesAutoresizingMaskIntoConstraints = false
+            imageView.isUserInteractionEnabled = true
             container.addSubview(imageView)
+            
+            // Add long press gesture for drag-to-reorder
+            let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleImageLongPress(_:)))
+            longPress.minimumPressDuration = 0.3
+            container.addGestureRecognizer(longPress)
             
             // Remove button
             let removeButton = UIButton(type: .system)
@@ -468,9 +562,9 @@ final class PostItemViewController: UIViewController {
         let hasImages = !selectedImages.isEmpty
         imagesScrollView.isHidden = !hasImages
         
-        // Animate height change
+        // Animate height change (extra 16px for remove button overflow)
         UIView.animate(withDuration: 0.3) {
-            self.imagesScrollViewHeightConstraint.constant = hasImages ? 100 : 0
+            self.imagesScrollViewHeightConstraint.constant = hasImages ? 116 : 0
             self.view.layoutIfNeeded()
         }
         
@@ -483,6 +577,82 @@ final class PostItemViewController: UIViewController {
             addImageButton.setTitle("📷 Add Photo (\(selectedImages.count)/\(maxImages))", for: .normal)
             addImageButton.isEnabled = true
             addImageButton.alpha = 1.0
+        }
+    }
+    
+    @objc private func handleImageLongPress(_ gesture: UILongPressGestureRecognizer) {
+        guard let containerView = gesture.view else { return }
+        let location = gesture.location(in: imagesStackView)
+        
+        switch gesture.state {
+        case .began:
+            // Provide haptic feedback
+            let generator = UIImpactFeedbackGenerator(style: .medium)
+            generator.impactOccurred()
+            
+            // Scale up and add shadow
+            UIView.animate(withDuration: 0.2) {
+                containerView.transform = CGAffineTransform(scaleX: 1.1, y: 1.1)
+                containerView.alpha = 0.8
+                containerView.layer.shadowColor = UIColor.black.cgColor
+                containerView.layer.shadowOpacity = 0.5
+                containerView.layer.shadowRadius = 8
+                containerView.layer.shadowOffset = CGSize(width: 0, height: 4)
+            }
+            
+        case .changed:
+            // Find which index this location corresponds to
+            var targetIndex: Int?
+            for (index, view) in imagesStackView.arrangedSubviews.enumerated() {
+                let frame = view.frame
+                if location.x < frame.midX && index == 0 {
+                    targetIndex = 0
+                    break
+                } else if location.x > frame.midX && location.x < frame.maxX + (imagesStackView.spacing / 2) {
+                    targetIndex = index
+                    break
+                } else if location.x > frame.maxX && index == imagesStackView.arrangedSubviews.count - 1 {
+                    targetIndex = index
+                    break
+                }
+            }
+            
+            if let targetIndex = targetIndex, targetIndex != containerView.tag {
+                let currentIndex = containerView.tag
+                
+                // Swap images in the array
+                let imageToMove = selectedImages[currentIndex]
+                selectedImages.remove(at: currentIndex)
+                selectedImages.insert(imageToMove, at: targetIndex)
+                
+                // Animate the reorder without rebuilding views
+                UIView.animate(withDuration: 0.3) {
+                    self.imagesStackView.removeArrangedSubview(containerView)
+                    self.imagesStackView.insertArrangedSubview(containerView, at: targetIndex)
+                    containerView.tag = targetIndex
+                    
+                    // Update tags for all views
+                    for (index, view) in self.imagesStackView.arrangedSubviews.enumerated() {
+                        view.tag = index
+                    }
+                    
+                    self.imagesStackView.layoutIfNeeded()
+                }
+            }
+            
+        case .ended, .cancelled:
+            // Reset appearance
+            UIView.animate(withDuration: 0.2) {
+                containerView.transform = .identity
+                containerView.alpha = 1.0
+                containerView.layer.shadowOpacity = 0
+            }
+            
+            // Update the display to refresh preview badges
+            updateImagesDisplay()
+            
+        default:
+            break
         }
     }
     
@@ -580,10 +750,11 @@ final class PostItemViewController: UIViewController {
         // Validate required fields
         let title = titleTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let description = descriptionTextView.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let location = locationTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let storedAtLocation = storedAtLocationTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let foundAtLocation = foundAtLocationTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines)
         let contact = contactTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        guard !title.isEmpty, !description.isEmpty, !location.isEmpty else {
+        guard !title.isEmpty, !description.isEmpty, !storedAtLocation.isEmpty else {
             showAlert(title: "Missing Information",
                       message: "Please fill in all required fields (marked with *).")
             return
@@ -623,7 +794,8 @@ final class PostItemViewController: UIViewController {
                 let newItem = LostItem(
                     title: title,
                     description: description,
-                    location: location,
+                    storedAtLocation: storedAtLocation,
+                    foundAtLocation: foundAtLocation?.isEmpty == false ? foundAtLocation : nil,
                     date: todayString,
                     contact: contact?.isEmpty == false ? contact : nil,
                     imageURLs: imageURLs.isEmpty ? nil : imageURLs,
@@ -640,7 +812,8 @@ final class PostItemViewController: UIViewController {
                                 let finalItem = LostItem(
                                     title: title,
                                     description: description,
-                                    location: location,
+                                    storedAtLocation: storedAtLocation,
+                                    foundAtLocation: foundAtLocation?.isEmpty == false ? foundAtLocation : nil,
                                     date: todayString,
                                     contact: contact?.isEmpty == false ? contact : nil,
                                     imageURLs: imageURLs.isEmpty ? nil : imageURLs,
@@ -657,10 +830,14 @@ final class PostItemViewController: UIViewController {
                                     // Clear the form
                                     self.titleTextField.text = ""
                                     self.descriptionTextView.text = ""
-                                    self.locationTextField.text = ""
-                                    self.selectedPlaceName = nil
-                                    self.selectedLatitude = nil
-                                    self.selectedLongitude = nil
+                                    self.storedAtLocationTextField.text = ""
+                                    self.foundAtLocationTextField.text = ""
+                                    self.selectedStoredAtPlaceName = nil
+                                    self.selectedStoredAtLatitude = nil
+                                    self.selectedStoredAtLongitude = nil
+                                    self.selectedFoundAtPlaceName = nil
+                                    self.selectedFoundAtLatitude = nil
+                                    self.selectedFoundAtLongitude = nil
                                     self.contactTextField.text = ""
                                     self.selectedImages = []
                                     self.updateImagesDisplay()
@@ -692,9 +869,11 @@ final class PostItemViewController: UIViewController {
             return
         }
         
-        var uploadedURLs: [String] = []
+        // Use dictionary to maintain order by index
+        var uploadedURLsByIndex: [Int: String] = [:]
         let dispatchGroup = DispatchGroup()
         var uploadError: Error?
+        let syncQueue = DispatchQueue(label: "com.hoofoundit.imageUpload")
         
         for (index, image) in selectedImages.enumerated() {
             dispatchGroup.enter()
@@ -720,7 +899,7 @@ final class PostItemViewController: UIViewController {
             storageRef.putData(imageData, metadata: metadata) { metadata, error in
                 if let error = error {
                     print("❌ Error uploading image \(index + 1): \(error.localizedDescription)")
-                    uploadError = error
+                    syncQueue.sync { uploadError = error }
                     dispatchGroup.leave()
                     return
                 }
@@ -728,10 +907,11 @@ final class PostItemViewController: UIViewController {
                 storageRef.downloadURL { url, error in
                     if let error = error {
                         print("❌ Error getting download URL for image \(index + 1): \(error.localizedDescription)")
-                        uploadError = error
+                        syncQueue.sync { uploadError = error }
                     } else if let urlString = url?.absoluteString {
                         print("✅ Image \(index + 1) uploaded successfully")
-                        uploadedURLs.append(urlString)
+                        // Store URL with its index to maintain order
+                        syncQueue.sync { uploadedURLsByIndex[index] = urlString }
                     }
                     dispatchGroup.leave()
                 }
@@ -742,7 +922,10 @@ final class PostItemViewController: UIViewController {
             if let error = uploadError {
                 completion(.failure(error))
             } else {
-                completion(.success(uploadedURLs))
+                // Reconstruct array in the correct order
+                let orderedURLs = (0..<self.selectedImages.count).compactMap { uploadedURLsByIndex[$0] }
+                print("✅ Uploaded \(orderedURLs.count) images in correct order")
+                completion(.success(orderedURLs))
             }
         }
     }
@@ -751,22 +934,33 @@ final class PostItemViewController: UIViewController {
         var data: [String: Any] = [
             "title": item.title,
             "description": item.description,
-            "location": item.location,
+            "storedAtLocation": item.storedAtLocation,
             "date": item.date,
             "userID": userID,
             "timestamp": FieldValue.serverTimestamp(),
             "claimStatus": ClaimStatus.unclaimed.rawValue
         ]
         
+        // Add optional found at location
+        if let foundAt = item.foundAtLocation {
+            data["foundAtLocation"] = foundAt
+        }
+        
         // Add poster email
         if let email = Auth.auth().currentUser?.email {
             data["posterEmail"] = email
         }
         
-        // Add coordinates if available
-        if let lat = selectedLatitude, let lon = selectedLongitude {
-            data["latitude"] = lat
-            data["longitude"] = lon
+        // Add stored at coordinates if available
+        if let lat = selectedStoredAtLatitude, let lon = selectedStoredAtLongitude {
+            data["storedAtLatitude"] = lat
+            data["storedAtLongitude"] = lon
+        }
+        
+        // Add found at coordinates if available
+        if let lat = selectedFoundAtLatitude, let lon = selectedFoundAtLongitude {
+            data["foundAtLatitude"] = lat
+            data["foundAtLongitude"] = lon
         }
         
         if let contact = item.contact {
@@ -874,15 +1068,25 @@ extension PostItemViewController: GMSAutocompleteViewControllerDelegate {
     func viewController(_ viewController: GMSAutocompleteViewController, didAutocompleteWith place: GMSPlace) {
         // Use the place name or formatted address
         let locationName = place.name ?? place.formattedAddress ?? "Unknown Location"
-        locationTextField.text = locationName
-        selectedPlaceName = locationName
-        
-        // Store coordinates
         let coordinate = place.coordinate
-        selectedLatitude = coordinate.latitude
-        selectedLongitude = coordinate.longitude
         
-        print("📍 Selected location: \(locationName)")
+        // Store coordinates based on which field is being edited
+        switch currentLocationFieldType {
+        case .storedAt:
+            storedAtLocationTextField.text = locationName
+            selectedStoredAtPlaceName = locationName
+            selectedStoredAtLatitude = coordinate.latitude
+            selectedStoredAtLongitude = coordinate.longitude
+            print("📍 Selected stored at location: \(locationName)")
+            
+        case .foundAt:
+            foundAtLocationTextField.text = locationName
+            selectedFoundAtPlaceName = locationName
+            selectedFoundAtLatitude = coordinate.latitude
+            selectedFoundAtLongitude = coordinate.longitude
+            print("📍 Selected found at location: \(locationName)")
+        }
+        
         print("📍 Coordinates: \(coordinate.latitude), \(coordinate.longitude)")
         
         dismiss(animated: true)
@@ -900,9 +1104,29 @@ extension PostItemViewController: GMSAutocompleteViewControllerDelegate {
 
 // MARK: - CLLocationManagerDelegate
 extension PostItemViewController: CLLocationManagerDelegate {
-    @objc private func useCurrentLocation() {
-        guard locationTextField.isEnabled else { return }
+    @objc private func useCurrentStoredAtLocation() {
+        guard storedAtLocationTextField.isEnabled else { return }
         
+        currentLocationFieldType = .storedAt
+        let status = locationManager.authorizationStatus
+        
+        switch status {
+        case .notDetermined:
+            locationManager.requestWhenInUseAuthorization()
+        case .restricted, .denied:
+            showAlert(title: "Location Access Denied", 
+                     message: "Please enable location access in Settings to use this feature.")
+        case .authorizedWhenInUse, .authorizedAlways:
+            locationManager.requestLocation()
+        @unknown default:
+            break
+        }
+    }
+    
+    @objc private func useCurrentFoundAtLocation() {
+        guard foundAtLocationTextField.isEnabled else { return }
+        
+        currentLocationFieldType = .foundAt
         let status = locationManager.authorizationStatus
         
         switch status {
@@ -921,22 +1145,18 @@ extension PostItemViewController: CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.first else { return }
         
-        selectedLatitude = location.coordinate.latitude
-        selectedLongitude = location.coordinate.longitude
-        
         // Reverse geocode to get a readable location name
         let geocoder = CLGeocoder()
         geocoder.reverseGeocodeLocation(location) { [weak self] placemarks, error in
             guard let self = self else { return }
             
+            let coord = location.coordinate
+            var locationName = "Current Location"
+            
             if let error = error {
                 print("❌ Reverse geocoding error: \(error.localizedDescription)")
-                self.locationTextField.text = "Current Location (\(String(format: "%.4f", location.coordinate.latitude)), \(String(format: "%.4f", location.coordinate.longitude)))"
-                self.selectedPlaceName = "Current Location"
-                return
-            }
-            
-            if let placemark = placemarks?.first {
+                locationName = "Current Location (\(String(format: "%.4f", coord.latitude)), \(String(format: "%.4f", coord.longitude)))"
+            } else if let placemark = placemarks?.first {
                 var locationParts: [String] = []
                 
                 if let name = placemark.name {
@@ -946,13 +1166,30 @@ extension PostItemViewController: CLLocationManagerDelegate {
                     locationParts.append(locality)
                 }
                 
-                let locationName = locationParts.joined(separator: ", ")
-                self.locationTextField.text = locationName.isEmpty ? "Current Location" : locationName
-                self.selectedPlaceName = self.locationTextField.text
-                
-                print("📍 Current location: \(self.locationTextField.text ?? "")")
-                print("📍 Coordinates: \(location.coordinate.latitude), \(location.coordinate.longitude)")
+                locationName = locationParts.joined(separator: ", ")
+                if locationName.isEmpty {
+                    locationName = "Current Location"
+                }
             }
+            
+            // Update the appropriate field based on current type
+            switch self.currentLocationFieldType {
+            case .storedAt:
+                self.storedAtLocationTextField.text = locationName
+                self.selectedStoredAtPlaceName = locationName
+                self.selectedStoredAtLatitude = coord.latitude
+                self.selectedStoredAtLongitude = coord.longitude
+                print("📍 Current stored at location: \(locationName)")
+                
+            case .foundAt:
+                self.foundAtLocationTextField.text = locationName
+                self.selectedFoundAtPlaceName = locationName
+                self.selectedFoundAtLatitude = coord.latitude
+                self.selectedFoundAtLongitude = coord.longitude
+                print("📍 Current found at location: \(locationName)")
+            }
+            
+            print("📍 Coordinates: \(coord.latitude), \(coord.longitude)")
         }
     }
     
