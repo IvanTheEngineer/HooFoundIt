@@ -18,11 +18,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Initialize Firebase
         FirebaseApp.configure()
 
+        // Single Google API Key for Maps, Places, and Gemini AI
+        let googleAPIKey = "YOUR_GOOGLE_API_KEY_HERE"
+        
         // Initialize Google Maps SDK
-        GMSServices.provideAPIKey("YOUR_GOOGLE_API_KEY_HERE")
+        GMSServices.provideAPIKey(googleAPIKey)
         
         // Initialize Google Places SDK
-        GMSPlacesClient.provideAPIKey("YOUR_GOOGLE_API_KEY_HERE")
+        GMSPlacesClient.provideAPIKey(googleAPIKey)
+        
+        // Initialize AI Assist Service with same API Key
+        AIAssistService.shared.configure(apiKey: googleAPIKey)
 
         return true
     }

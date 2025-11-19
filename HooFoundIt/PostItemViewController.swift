@@ -36,6 +36,7 @@ final class PostItemViewController: UIViewController {
 
     private let submitButton = UIButton(type: .system)
     private let cancelButton = UIButton(type: .system)
+    private let aiAssistButton = UIButton(type: .system)
     
     private let infoLabel = UILabel()
     private let loginPromptLabel = UILabel()
@@ -195,6 +196,9 @@ final class PostItemViewController: UIViewController {
 
         // Image picker UI
         setupImagePickerUI()
+        
+        // AI Assist button
+        setupAIAssistButton()
 
         // Buttons with modern styling
         submitButton.setTitle("Submit", for: .normal)
@@ -242,8 +246,14 @@ final class PostItemViewController: UIViewController {
             loginPromptLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             loginPromptLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             
+            // AI Assist Button (centered, compact)
+            aiAssistButton.topAnchor.constraint(equalTo: infoLabel.bottomAnchor, constant: 12),
+            aiAssistButton.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
+            aiAssistButton.heightAnchor.constraint(equalToConstant: 36),
+            aiAssistButton.widthAnchor.constraint(equalToConstant: 120),
+            
             // Title
-            titleLabel.topAnchor.constraint(equalTo: infoLabel.bottomAnchor, constant: 24),
+            titleLabel.topAnchor.constraint(equalTo: aiAssistButton.bottomAnchor, constant: 24),
             titleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             titleLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
 
@@ -484,6 +494,19 @@ final class PostItemViewController: UIViewController {
         contentView.addSubview(addImageButton)
         
         // Constraints for image picker UI will be added to the main NSLayoutConstraint.activate call
+    }
+    
+    private func setupAIAssistButton() {
+        aiAssistButton.setTitle("AI Autofill", for: .normal)
+        aiAssistButton.setTitleColor(.systemPurple, for: .normal)
+        aiAssistButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        aiAssistButton.backgroundColor = .secondarySystemBackground
+        aiAssistButton.layer.borderColor = UIColor.systemPurple.cgColor
+        aiAssistButton.layer.borderWidth = 1.5
+        aiAssistButton.layer.cornerRadius = 8
+        aiAssistButton.addTarget(self, action: #selector(aiAssistTapped), for: .touchUpInside)
+        aiAssistButton.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(aiAssistButton)
     }
     
     private func updateImagesDisplay() {
@@ -1000,6 +1023,79 @@ final class PostItemViewController: UIViewController {
     
     // MARK: - Image Picker
     
+    @objc private func aiAssistTapped() {
+        let alert = UIAlertController(title: "AI Assist", message: "Upload a photo of your lost item, and AI will help fill in the details", preferredStyle: .actionSheet)
+        
+        alert.addAction(UIAlertAction(title: "Take Photo", style: .default) { [weak self] _ in
+            self?.presentImagePickerForAI(sourceType: .camera)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Choose from Library", style: .default) { [weak self] _ in
+            self?.presentImagePickerForAI(sourceType: .photoLibrary)
+        })
+        
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = aiAssistButton
+            popover.sourceRect = aiAssistButton.bounds
+        }
+        
+        present(alert, animated: true)
+    }
+    
+    private func presentImagePickerForAI(sourceType: UIImagePickerController.SourceType) {
+        guard UIImagePickerController.isSourceTypeAvailable(sourceType) else {
+            return
+        }
+        
+        let picker = UIImagePickerController()
+        picker.sourceType = sourceType
+        picker.delegate = self
+        picker.allowsEditing = false
+        picker.view.tag = 999 // Tag to identify AI assist flow
+        present(picker, animated: true)
+    }
+    
+    private func analyzeImageWithAI(_ image: UIImage) {
+        // Show loading
+        let loadingAlert = UIAlertController(title: "Analyzing Image", message: "AI is analyzing your photo...", preferredStyle: .alert)
+        present(loadingAlert, animated: true)
+        
+        AIAssistService.shared.analyzeImage(image) { [weak self] result in
+            loadingAlert.dismiss(animated: true) {
+                switch result {
+                case .success(let details):
+                    self?.autofillFormWithAIDetails(details, image: image)
+                    self?.showAlert(title: "AI Analysis Complete", message: "Form has been auto-filled! Please review and adjust as needed.")
+                    
+                case .failure(let error):
+                    self?.showAlert(title: "AI Error", message: error.localizedDescription)
+                }
+            }
+        }
+    }
+    
+    private func autofillFormWithAIDetails(_ details: ItemDetails, image: UIImage) {
+        // Fill in the title
+        titleTextField.text = details.title
+        
+        // Fill in the description
+        descriptionTextView.text = details.description
+        descriptionTextView.textColor = .label
+        
+        // Add the image to selected images (as first image for preview)
+        if selectedImages.isEmpty {
+            selectedImages.append(image)
+        } else {
+            selectedImages.insert(image, at: 0)
+        }
+        updateImagesDisplay()
+        
+        // Scroll to top to show the filled form
+        scrollView.setContentOffset(.zero, animated: true)
+    }
+    
     @objc private func addImageTapped() {
         guard selectedImages.count < maxImages else { return }
         
@@ -1042,8 +1138,6 @@ final class PostItemViewController: UIViewController {
 
 extension PostItemViewController: UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
-        picker.dismiss(animated: true)
-        
         var pickedImage: UIImage?
         if let editedImage = info[.editedImage] as? UIImage {
             pickedImage = editedImage
@@ -1051,9 +1145,21 @@ extension PostItemViewController: UIImagePickerControllerDelegate, UINavigationC
             pickedImage = originalImage
         }
         
-        if let image = pickedImage, selectedImages.count < maxImages {
-            selectedImages.append(image)
-            updateImagesDisplay()
+        let isAIAssistFlow = (picker.view.tag == 999)
+        
+        picker.dismiss(animated: true) {
+            guard let image = pickedImage else { return }
+            
+            if isAIAssistFlow {
+                // AI Assist flow - analyze the image
+                self.analyzeImageWithAI(image)
+            } else {
+                // Regular flow - just add the image
+                if self.selectedImages.count < self.maxImages {
+                    self.selectedImages.append(image)
+                    self.updateImagesDisplay()
+                }
+            }
         }
     }
     
