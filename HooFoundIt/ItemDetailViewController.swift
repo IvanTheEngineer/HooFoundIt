@@ -85,13 +85,12 @@ final class ItemDetailViewController: UIViewController {
         titleLabel.numberOfLines = 0
         titleStack.addArrangedSubview(titleLabel)
         
-        verifiedBadge.setTitle("✓", for: .normal)
-        verifiedBadge.titleLabel?.font = .systemFont(ofSize: 16, weight: .bold)
+        verifiedBadge.setTitle("✓ UVA", for: .normal)
+        verifiedBadge.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
         verifiedBadge.setTitleColor(.systemBlue, for: .normal)
         verifiedBadge.backgroundColor = .systemBlue.withAlphaComponent(0.15)
         verifiedBadge.layer.cornerRadius = 12
-        verifiedBadge.widthAnchor.constraint(equalToConstant: 28).isActive = true
-        verifiedBadge.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        verifiedBadge.contentEdgeInsets = UIEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
         verifiedBadge.addTarget(self, action: #selector(showVerifiedMessage), for: .touchUpInside)
         verifiedBadge.isHidden = true
         titleStack.addArrangedSubview(verifiedBadge)

@@ -151,6 +151,9 @@ final class MapViewController: UIViewController {
     }
     
     @objc private func locationTypeChanged() {
+        // Close any open preview when switching location type
+        closeInfoWindow()
+        
         currentLocationType = locationSegmentedControl.selectedSegmentIndex == 0 ? .storedAt : .foundAt
         print("🗺️ Map: Switching to \(currentLocationType == .storedAt ? "Stored At" : "Found At") view")
         plotItems(filteredItems)
@@ -296,6 +299,9 @@ final class MapViewController: UIViewController {
     }
     
     private func applyFilter(_ filter: FilterType?) {
+        // Close any open preview when filtering
+        closeInfoWindow()
+        
         let items = LostItemsManager.shared.allItems
         
         guard let filter = filter else {
@@ -574,6 +580,9 @@ extension MapViewController: GMSMapViewDelegate {
     }
     
     private func showInfoWindow(for item: LostItem, at position: CLLocationCoordinate2D) {
+        // Close any existing info window first
+        closeInfoWindowImmediately()
+        
         // Create a custom view for the info window
         let infoView = UIView()
         infoView.backgroundColor = .systemBackground
@@ -615,26 +624,31 @@ extension MapViewController: GMSMapViewDelegate {
         let titleStackView = UIStackView()
         titleStackView.axis = .horizontal
         titleStackView.spacing = 8
-        titleStackView.alignment = .center
+        titleStackView.alignment = .top  // Align with close button at top
         titleStackView.translatesAutoresizingMaskIntoConstraints = false
         
         let titleLabel = UILabel()
         titleLabel.text = item.title
         titleLabel.font = .systemFont(ofSize: 18, weight: .bold)
         titleLabel.numberOfLines = 2
+        // Allow title to compress/truncate to make room for badge
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         
         titleStackView.addArrangedSubview(titleLabel)
         
         // Verified badge
         if item.isVerifiedUVA {
             let verifiedBadge = UIButton(type: .system)
-            verifiedBadge.setTitle("✓", for: .normal)
-            verifiedBadge.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
+            verifiedBadge.setTitle("✓ UVA", for: .normal)
+            verifiedBadge.titleLabel?.font = .systemFont(ofSize: 12, weight: .bold)
             verifiedBadge.setTitleColor(.systemBlue, for: .normal)
             verifiedBadge.backgroundColor = .systemBlue.withAlphaComponent(0.15)
             verifiedBadge.layer.cornerRadius = 10
-            verifiedBadge.widthAnchor.constraint(equalToConstant: 24).isActive = true
-            verifiedBadge.heightAnchor.constraint(equalToConstant: 24).isActive = true
+            verifiedBadge.contentEdgeInsets = UIEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
+            // Badge should never compress - always show fully
+            verifiedBadge.setContentHuggingPriority(.required, for: .horizontal)
+            verifiedBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
             verifiedBadge.addTarget(self, action: #selector(showVerifiedMessage), for: .touchUpInside)
             titleStackView.addArrangedSubview(verifiedBadge)
         }
@@ -750,7 +764,8 @@ extension MapViewController: GMSMapViewDelegate {
             descLabel.leadingAnchor.constraint(equalTo: imageView.trailingAnchor, constant: 12),
             descLabel.trailingAnchor.constraint(equalTo: infoView.trailingAnchor, constant: -12),
             
-            storedLocationLabel.topAnchor.constraint(equalTo: imageView.bottomAnchor, constant: 8),
+            storedLocationLabel.topAnchor.constraint(greaterThanOrEqualTo: imageView.bottomAnchor, constant: 8),
+            storedLocationLabel.topAnchor.constraint(greaterThanOrEqualTo: descLabel.bottomAnchor, constant: 8),
             storedLocationLabel.leadingAnchor.constraint(equalTo: infoView.leadingAnchor, constant: 12),
             storedLocationLabel.trailingAnchor.constraint(equalTo: infoView.trailingAnchor, constant: -12),
             
@@ -863,7 +878,7 @@ extension MapViewController: GMSMapViewDelegate {
     }
     
     @objc private func closeInfoWindow() {
-        // Find and remove the info window
+        // Find and remove the info window with animation
         if let infoView = view.viewWithTag(9999) {
             UIView.animate(withDuration: 0.2, animations: {
                 infoView.alpha = 0
@@ -873,11 +888,21 @@ extension MapViewController: GMSMapViewDelegate {
             }
         }
     }
+    
+    private func closeInfoWindowImmediately() {
+        // Find and remove the info window immediately (no animation)
+        if let infoView = view.viewWithTag(9999) {
+            infoView.removeFromSuperview()
+        }
+    }
 }
 
 // MARK: - UISearchBarDelegate
 extension MapViewController: UISearchBarDelegate {
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+        // Close any open preview when searching
+        closeInfoWindow()
+        
         if searchText.isEmpty {
             filteredItems = allItems
         } else {

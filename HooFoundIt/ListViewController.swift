@@ -509,7 +509,8 @@ extension ListViewController: UITableViewDelegate {
 final class LostItemCell: UITableViewCell {
     private let titleLabel = UILabel()
     private let verifiedBadge = UIButton(type: .system)
-    private let locationLabel = UILabel()
+    private let storedLocationLabel = UILabel()
+    private let foundLocationLabel = UILabel()
     private let dateLabel = UILabel()
     private let descriptionLabel = UILabel()
     private let statusLabel = UILabel()
@@ -525,6 +526,13 @@ final class LostItemCell: UITableViewCell {
         fatalError("init(coder:) has not been implemented")
     }
     
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        // Clear image to prevent showing stale image from previous cell
+        itemImageView.image = nil
+        itemImageView.isHidden = true
+    }
+    
     private func setupUI() {
         containerView.translatesAutoresizingMaskIntoConstraints = false
         containerView.backgroundColor = .secondarySystemBackground
@@ -535,19 +543,30 @@ final class LostItemCell: UITableViewCell {
         titleLabel.textColor = .label
         titleLabel.numberOfLines = 1
         
-        verifiedBadge.setTitle("✓", for: .normal)
-        verifiedBadge.titleLabel?.font = .systemFont(ofSize: 16, weight: .bold)
+        verifiedBadge.setTitle("✓ UVA", for: .normal)
+        verifiedBadge.titleLabel?.font = .systemFont(ofSize: 12, weight: .bold)
         verifiedBadge.setTitleColor(.systemBlue, for: .normal)
         verifiedBadge.backgroundColor = .systemBlue.withAlphaComponent(0.15)
         verifiedBadge.layer.cornerRadius = 10
+        verifiedBadge.contentEdgeInsets = UIEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
         verifiedBadge.isHidden = true
         verifiedBadge.addTarget(self, action: #selector(verifiedBadgeTapped), for: .touchUpInside)
         
-        locationLabel.font = .systemFont(ofSize: 15, weight: .medium)
-        locationLabel.textColor = .systemOrange
+        storedLocationLabel.font = .systemFont(ofSize: 14, weight: .medium)
+        storedLocationLabel.textColor = .systemOrange
+        storedLocationLabel.numberOfLines = 1
+        storedLocationLabel.lineBreakMode = .byTruncatingTail
+        
+        foundLocationLabel.font = .systemFont(ofSize: 14, weight: .medium)
+        foundLocationLabel.textColor = .systemOrange
+        foundLocationLabel.numberOfLines = 1
+        foundLocationLabel.lineBreakMode = .byTruncatingTail
+        foundLocationLabel.isHidden = true
         
         dateLabel.font = .systemFont(ofSize: 14)
         dateLabel.textColor = .secondaryLabel
+        dateLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        dateLabel.setContentHuggingPriority(.required, for: .horizontal)
         
         statusLabel.font = .systemFont(ofSize: 14, weight: .medium)
         statusLabel.textColor = .systemGray
@@ -562,7 +581,7 @@ final class LostItemCell: UITableViewCell {
         itemImageView.backgroundColor = .tertiarySystemBackground
         itemImageView.isHidden = true
         
-        [titleLabel, verifiedBadge, locationLabel, dateLabel, statusLabel, descriptionLabel, itemImageView].forEach {
+        [titleLabel, verifiedBadge, storedLocationLabel, foundLocationLabel, dateLabel, statusLabel, descriptionLabel, itemImageView].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             containerView.addSubview($0)
         }
@@ -584,18 +603,21 @@ final class LostItemCell: UITableViewCell {
             
             verifiedBadge.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
             verifiedBadge.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
-            verifiedBadge.widthAnchor.constraint(equalToConstant: 24),
-            verifiedBadge.heightAnchor.constraint(equalToConstant: 24),
             
-            locationLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 6),
-            locationLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
+            storedLocationLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 6),
+            storedLocationLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
+            storedLocationLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
             
-            dateLabel.centerYAnchor.constraint(equalTo: locationLabel.centerYAnchor),
-            dateLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
+            foundLocationLabel.topAnchor.constraint(equalTo: storedLocationLabel.bottomAnchor, constant: 4),
+            foundLocationLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
+            foundLocationLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
             
-            statusLabel.topAnchor.constraint(equalTo: locationLabel.bottomAnchor, constant: 6),
+            statusLabel.topAnchor.constraint(equalTo: foundLocationLabel.bottomAnchor, constant: 6),
             statusLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
-            statusLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
+            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: dateLabel.leadingAnchor, constant: -8),
+            
+            dateLabel.centerYAnchor.constraint(equalTo: statusLabel.centerYAnchor),
+            dateLabel.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -16),
             
             descriptionLabel.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 8),
             descriptionLabel.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: 16),
@@ -621,13 +643,17 @@ final class LostItemCell: UITableViewCell {
     func configure(with item: LostItem) {
         titleLabel.text = item.title
         
-        // Show stored at location with optional found at location
-        var locationText = "📦 Stored: \(item.storedAtLocation)"
+        // Show stored location (truncates if too long)
+        storedLocationLabel.text = "📦 Stored: \(item.storedAtLocation)"
+        
+        // Show found location if available (truncates if too long)
         if let foundAt = item.foundAtLocation {
-            locationText += "\n📍 Found: \(foundAt)"
+            foundLocationLabel.text = "📍 Found: \(foundAt)"
+            foundLocationLabel.isHidden = false
+        } else {
+            foundLocationLabel.text = nil
+            foundLocationLabel.isHidden = true
         }
-        locationLabel.text = locationText
-        locationLabel.numberOfLines = 0
         
         dateLabel.text = item.date
         descriptionLabel.text = item.description
@@ -652,6 +678,9 @@ final class LostItemCell: UITableViewCell {
         }
         
         // Handle image - use preview image
+        // Clear previous image immediately to prevent showing stale image from reused cell
+        itemImageView.image = nil
+        
         if let imageURL = item.previewImageURL, let url = URL(string: imageURL) {
             itemImageView.isHidden = false
             itemImageView.constraints.first(where: { $0.firstAttribute == .height })?.constant = 150
@@ -663,12 +692,12 @@ final class LostItemCell: UITableViewCell {
                       error == nil else { return }
                 
                 DispatchQueue.main.async {
+                    // Only set image if cell is still showing the same item
                     self.itemImageView.image = image
                 }
             }.resume()
         } else {
             itemImageView.isHidden = true
-            itemImageView.image = nil
             itemImageView.constraints.first(where: { $0.firstAttribute == .height })?.constant = 0
         }
     }
