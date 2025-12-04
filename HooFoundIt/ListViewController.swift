@@ -91,7 +91,18 @@ final class ListViewController: UIViewController {
         searchBar.delegate = self
         searchBar.translatesAutoresizingMaskIntoConstraints = false
         searchBar.searchBarStyle = .minimal
+        searchBar.returnKeyType = .done
+        searchBar.enablesReturnKeyAutomatically = false  // Allow done key even when empty
         view.addSubview(searchBar)
+        
+        // Tap gesture to dismiss keyboard
+        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
+    }
+    
+    @objc private func dismissKeyboard() {
+        searchBar.resignFirstResponder()
     }
 
     private func setupTableView() {
@@ -101,6 +112,7 @@ final class ListViewController: UIViewController {
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 120
         tableView.register(LostItemCell.self, forCellReuseIdentifier: "LostItemCell")
+        tableView.keyboardDismissMode = .onDrag  // Dismiss keyboard when scrolling
         view.addSubview(tableView)
         
         // Add refresh control
@@ -412,7 +424,7 @@ final class ListViewController: UIViewController {
     @objc private func refreshItems() {
         // The Firestore listener will automatically update,
         // but we can manually trigger a refresh of the UI
-        print("🔄 Manual refresh triggered")
+        print("Manual refresh triggered")
         loadItems()
     }
 }
@@ -424,6 +436,18 @@ extension ListViewController: UISearchBarDelegate {
     }
     
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
+        searchBar.resignFirstResponder()
+    }
+    
+    func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
+        searchBar.showsCancelButton = true
+    }
+    
+    func searchBarTextDidEndEditing(_ searchBar: UISearchBar) {
+        searchBar.showsCancelButton = false
+    }
+    
+    func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
         searchBar.resignFirstResponder()
     }
 }
@@ -476,7 +500,7 @@ extension ListViewController: UITableViewDelegate {
         
         db.collection("claimRequests").addDocument(data: claimData) { [weak self] error in
             if let error = error {
-                print("❌ Error submitting claim: \(error.localizedDescription)")
+                print("Error submitting claim: \(error.localizedDescription)")
                 self?.showAlert(title: "Error", message: "Failed to submit claim. Please try again.")
                 return
             }
@@ -486,10 +510,10 @@ extension ListViewController: UITableViewDelegate {
                 "claimStatus": ClaimStatus.pending.rawValue
             ]) { error in
                 if let error = error {
-                    print("❌ Error updating item status: \(error.localizedDescription)")
+                    print("Error updating item status: \(error.localizedDescription)")
                 }
                 
-                print("✅ Claim submitted successfully")
+                print("Claim submitted successfully")
                 self?.showAlert(title: "Success", message: "Your claim has been submitted!")
                 
                 // Refresh items
@@ -526,11 +550,14 @@ final class LostItemCell: UITableViewCell {
         fatalError("init(coder:) has not been implemented")
     }
     
+    private var currentImageURL: String?  // Track current URL to prevent wrong image
+    
     override func prepareForReuse() {
         super.prepareForReuse()
-        // Clear image to prevent showing stale image from previous cell
+        // Clear image and URL to prevent showing stale image from previous cell
         itemImageView.image = nil
         itemImageView.isHidden = true
+        currentImageURL = nil
     }
     
     private func setupUI() {
@@ -542,6 +569,10 @@ final class LostItemCell: UITableViewCell {
         titleLabel.font = .systemFont(ofSize: 18, weight: .semibold)
         titleLabel.textColor = .label
         titleLabel.numberOfLines = 1
+        titleLabel.lineBreakMode = .byTruncatingTail
+        // Allow title to compress/truncate to make room for badge
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         
         verifiedBadge.setTitle("✓ UVA", for: .normal)
         verifiedBadge.titleLabel?.font = .systemFont(ofSize: 12, weight: .bold)
@@ -549,6 +580,9 @@ final class LostItemCell: UITableViewCell {
         verifiedBadge.backgroundColor = .systemBlue.withAlphaComponent(0.15)
         verifiedBadge.layer.cornerRadius = 10
         verifiedBadge.contentEdgeInsets = UIEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
+        // Badge should never compress - always show fully
+        verifiedBadge.setContentHuggingPriority(.required, for: .horizontal)
+        verifiedBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
         verifiedBadge.isHidden = true
         verifiedBadge.addTarget(self, action: #selector(verifiedBadgeTapped), for: .touchUpInside)
         
@@ -680,8 +714,10 @@ final class LostItemCell: UITableViewCell {
         // Handle image - use preview image
         // Clear previous image immediately to prevent showing stale image from reused cell
         itemImageView.image = nil
+        currentImageURL = nil
         
         if let imageURL = item.previewImageURL, let url = URL(string: imageURL) {
+            currentImageURL = imageURL  // Track the URL we're loading
             itemImageView.isHidden = false
             itemImageView.constraints.first(where: { $0.firstAttribute == .height })?.constant = 150
             // Load image asynchronously
@@ -692,8 +728,10 @@ final class LostItemCell: UITableViewCell {
                       error == nil else { return }
                 
                 DispatchQueue.main.async {
-                    // Only set image if cell is still showing the same item
-                    self.itemImageView.image = image
+                    // Only set image if cell is still showing the same item (URL matches)
+                    if self.currentImageURL == imageURL {
+                        self.itemImageView.image = image
+                    }
                 }
             }.resume()
         } else {
@@ -714,7 +752,7 @@ extension ListViewController: CLLocationManagerDelegate {
     }
     
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        print("❌ Location error: \(error.localizedDescription)")
+        print("Location error: \(error.localizedDescription)")
     }
     
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -722,7 +760,7 @@ extension ListViewController: CLLocationManagerDelegate {
         case .authorizedWhenInUse, .authorizedAlways:
             locationManager.startUpdatingLocation()
         case .denied, .restricted:
-            print("⚠️ Location access denied")
+            print("Location access denied")
         case .notDetermined:
             locationManager.requestWhenInUseAuthorization()
         @unknown default:

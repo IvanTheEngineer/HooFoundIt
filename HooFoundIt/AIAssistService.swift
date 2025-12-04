@@ -110,7 +110,7 @@ class AIAssistService {
                     // Check for API errors first
                     if let error = json["error"] as? [String: Any],
                        let message = error["message"] as? String {
-                        print("❌ Gemini API Error: \(message)")
+                        print("Gemini API Error: \(message)")
                         DispatchQueue.main.async {
                             completion(.failure(NSError(domain: "AIAssistService", code: -5, userInfo: [
                                 NSLocalizedDescriptionKey: "API Error",
@@ -128,7 +128,7 @@ class AIAssistService {
                        let firstPart = parts.first,
                        let text = firstPart["text"] as? String {
                         
-                        print("📄 AI Response: \(text)")
+                        print("AI Response: \(text)")
                         
                         // Extract and parse JSON from response
                         let jsonData = self.extractJSON(from: text)
@@ -140,31 +140,31 @@ class AIAssistService {
                                 completion(.success(itemDetails))
                             }
                         } catch {
-                            print("⚠️ JSON parsing error: \(error)")
+                            print("JSON parsing error: \(error)")
                             DispatchQueue.main.async {
                                 completion(.failure(NSError(domain: "AIAssistService", code: -4, userInfo: [NSLocalizedDescriptionKey: "AI Autocomplete failed, please try again."])))
                             }
                         }
                     } else {
-                        print("⚠️ Unexpected API response format")
+                        print("Unexpected API response format")
                         if let jsonString = String(data: data, encoding: .utf8) {
-                            print("📄 Full API Response: \(jsonString)")
+                            print("Full API Response: \(jsonString)")
                         }
                         DispatchQueue.main.async {
                             completion(.failure(NSError(domain: "AIAssistService", code: -5, userInfo: [NSLocalizedDescriptionKey: "AI Autocomplete failed, please try again."])))
                         }
                     }
                 } else {
-                    print("❌ Failed to parse response as JSON")
+                    print("Failed to parse response as JSON")
                     if let jsonString = String(data: data, encoding: .utf8) {
-                        print("📄 Raw Response: \(jsonString)")
+                        print("Raw Response: \(jsonString)")
                     }
                     DispatchQueue.main.async {
                         completion(.failure(NSError(domain: "AIAssistService", code: -6, userInfo: [NSLocalizedDescriptionKey: "AI Autocomplete failed, please try again."])))
                     }
                 }
             } catch {
-                print("❌ Exception parsing response: \(error)")
+                print("Exception parsing response: \(error)")
                 DispatchQueue.main.async {
                     completion(.failure(error))
                 }

@@ -9,6 +9,7 @@ import FirebaseAuth
 import FirebaseStorage
 import FirebaseFirestore
 import Photos
+import PhotosUI
 import GooglePlaces
 import CoreLocation
 
@@ -45,6 +46,7 @@ final class PostItemViewController: UIViewController {
     private let imagesScrollView = UIScrollView()
     private let imagesStackView = UIStackView()
     private let addImageButton = UIButton(type: .system)
+    private let reorderHintLabel = UILabel()
     private var selectedImages: [UIImage] = []
     private let maxImages = 5
     private var imagesScrollViewHeightConstraint: NSLayoutConstraint!
@@ -116,6 +118,12 @@ final class PostItemViewController: UIViewController {
         submitButton.isEnabled = isLoggedIn
         submitButton.alpha = isLoggedIn ? 1.0 : 0.5
         
+        // Enable/disable image upload and AI autofill for unauthenticated users
+        addImageButton.isEnabled = isLoggedIn
+        addImageButton.alpha = isLoggedIn ? 1.0 : 0.5
+        aiAssistButton.isEnabled = isLoggedIn
+        aiAssistButton.alpha = isLoggedIn ? 1.0 : 0.5
+        
         // Show/hide login prompt
         loginPromptLabel.isHidden = isLoggedIn
         infoLabel.isHidden = !isLoggedIn
@@ -127,6 +135,7 @@ final class PostItemViewController: UIViewController {
         view.backgroundColor = .systemBackground
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.keyboardDismissMode = .onDrag
         contentView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
         scrollView.addSubview(contentView)
@@ -329,9 +338,13 @@ final class PostItemViewController: UIViewController {
             addImageButton.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             addImageButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             addImageButton.heightAnchor.constraint(equalToConstant: 50),
+            
+            reorderHintLabel.topAnchor.constraint(equalTo: addImageButton.bottomAnchor, constant: 8),
+            reorderHintLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
+            reorderHintLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
 
             // Buttons
-            submitButton.topAnchor.constraint(equalTo: addImageButton.bottomAnchor, constant: 36),
+            submitButton.topAnchor.constraint(equalTo: reorderHintLabel.bottomAnchor, constant: 28),
             submitButton.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 24),
             submitButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -24),
             submitButton.heightAnchor.constraint(equalToConstant: 56),
@@ -358,7 +371,7 @@ final class PostItemViewController: UIViewController {
     }
     
     private func setupStoredAtLocationField() {
-        storedAtLocationTextField.placeholder = "Tap to search location 📍"
+        storedAtLocationTextField.placeholder = "Tap to search location"
         storedAtLocationTextField.font = .systemFont(ofSize: 17)
         storedAtLocationTextField.backgroundColor = .secondarySystemBackground
         storedAtLocationTextField.borderStyle = .none
@@ -401,7 +414,7 @@ final class PostItemViewController: UIViewController {
     }
     
     private func setupFoundAtLocationField() {
-        foundAtLocationTextField.placeholder = "Tap to search location 📍"
+        foundAtLocationTextField.placeholder = "Tap to search location (optional)"
         foundAtLocationTextField.font = .systemFont(ofSize: 17)
         foundAtLocationTextField.backgroundColor = .secondarySystemBackground
         foundAtLocationTextField.borderStyle = .none
@@ -417,15 +430,8 @@ final class PostItemViewController: UIViewController {
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(openFoundAtPlacesPicker))
         foundAtLocationTextField.addGestureRecognizer(tapGesture)
         
-        // Add a search icon on the right
-        let searchIcon = UIImageView(image: UIImage(systemName: "magnifyingglass"))
-        searchIcon.tintColor = .systemOrange
-        searchIcon.contentMode = .scaleAspectFit
-        let iconContainer = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 30))
-        searchIcon.frame = CGRect(x: 10, y: 5, width: 20, height: 20)
-        iconContainer.addSubview(searchIcon)
-        foundAtLocationTextField.rightView = iconContainer
-        foundAtLocationTextField.rightViewMode = .always
+        // Add a search icon on the right (will be replaced with clear button when has content)
+        updateFoundAtLocationRightView()
         
         contentView.addSubview(foundAtLocationTextField)
         
@@ -467,6 +473,38 @@ final class PostItemViewController: UIViewController {
         present(autocompleteController, animated: true)
     }
     
+    private func updateFoundAtLocationRightView() {
+        let hasContent = !(foundAtLocationTextField.text?.isEmpty ?? true)
+        
+        if hasContent {
+            // Show clear button
+            let clearButton = UIButton(type: .system)
+            clearButton.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
+            clearButton.tintColor = .systemGray
+            clearButton.frame = CGRect(x: 0, y: 0, width: 40, height: 30)
+            clearButton.addTarget(self, action: #selector(clearFoundAtLocation), for: .touchUpInside)
+            foundAtLocationTextField.rightView = clearButton
+        } else {
+            // Show search icon
+            let searchIcon = UIImageView(image: UIImage(systemName: "magnifyingglass"))
+            searchIcon.tintColor = .systemOrange
+            searchIcon.contentMode = .scaleAspectFit
+            let iconContainer = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 30))
+            searchIcon.frame = CGRect(x: 10, y: 5, width: 20, height: 20)
+            iconContainer.addSubview(searchIcon)
+            foundAtLocationTextField.rightView = iconContainer
+        }
+        foundAtLocationTextField.rightViewMode = .always
+    }
+    
+    @objc private func clearFoundAtLocation() {
+        foundAtLocationTextField.text = ""
+        selectedFoundAtPlaceName = nil
+        selectedFoundAtLatitude = nil
+        selectedFoundAtLongitude = nil
+        updateFoundAtLocationRightView()
+    }
+    
     private func setupImagePickerUI() {
         // Horizontal scroll view for multiple images
         imagesScrollView.showsHorizontalScrollIndicator = false
@@ -492,6 +530,15 @@ final class PostItemViewController: UIViewController {
         addImageButton.addTarget(self, action: #selector(addImageTapped), for: .touchUpInside)
         addImageButton.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(addImageButton)
+        
+        // Reorder hint label
+        reorderHintLabel.text = "💡 Hold and drag to reorder"
+        reorderHintLabel.font = .systemFont(ofSize: 12)
+        reorderHintLabel.textColor = .secondaryLabel
+        reorderHintLabel.textAlignment = .center
+        reorderHintLabel.isHidden = true
+        reorderHintLabel.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(reorderHintLabel)
         
         // Constraints for image picker UI will be added to the main NSLayoutConstraint.activate call
     }
@@ -598,9 +645,12 @@ final class PostItemViewController: UIViewController {
             addImageButton.alpha = 0.5
         } else {
             addImageButton.setTitle("📷 Add Photo (\(selectedImages.count)/\(maxImages))", for: .normal)
-            addImageButton.isEnabled = true
-            addImageButton.alpha = 1.0
+            addImageButton.isEnabled = Auth.auth().currentUser != nil
+            addImageButton.alpha = Auth.auth().currentUser != nil ? 1.0 : 0.5
         }
+        
+        // Show reorder hint when there are 2+ images
+        reorderHintLabel.isHidden = selectedImages.count < 2
     }
     
     @objc private func handleImageLongPress(_ gesture: UILongPressGestureRecognizer) {
@@ -764,9 +814,9 @@ final class PostItemViewController: UIViewController {
         // Debug: Print auth token info
         user.getIDToken { token, error in
             if let token = token {
-                print("🔑 Auth token exists (length: \(token.count))")
+                print("Auth token exists (length: \(token.count))")
             } else if let error = error {
-                print("❌ Auth token error: \(error.localizedDescription)")
+                print("Auth token error: \(error.localizedDescription)")
             }
         }
         
@@ -801,7 +851,7 @@ final class PostItemViewController: UIViewController {
                 return
             }
             
-            print("✅ Auth token refreshed successfully")
+            print("Auth token refreshed successfully")
             
             // Upload images first if present
             self.uploadImages { [weak self] result in
@@ -917,11 +967,11 @@ final class PostItemViewController: UIViewController {
                 metadata.customMetadata = ["uploadedBy": userId]
             }
             
-            print("📤 Uploading image \(index + 1)/\(selectedImages.count) to: \(storageRef.fullPath)")
+            print("Uploading image \(index + 1)/\(selectedImages.count) to: \(storageRef.fullPath)")
             
             storageRef.putData(imageData, metadata: metadata) { metadata, error in
                 if let error = error {
-                    print("❌ Error uploading image \(index + 1): \(error.localizedDescription)")
+                    print("Error uploading image \(index + 1): \(error.localizedDescription)")
                     syncQueue.sync { uploadError = error }
                     dispatchGroup.leave()
                     return
@@ -929,10 +979,10 @@ final class PostItemViewController: UIViewController {
                 
                 storageRef.downloadURL { url, error in
                     if let error = error {
-                        print("❌ Error getting download URL for image \(index + 1): \(error.localizedDescription)")
+                        print("Error getting download URL for image \(index + 1): \(error.localizedDescription)")
                         syncQueue.sync { uploadError = error }
                     } else if let urlString = url?.absoluteString {
-                        print("✅ Image \(index + 1) uploaded successfully")
+                        print("Image \(index + 1) uploaded successfully")
                         // Store URL with its index to maintain order
                         syncQueue.sync { uploadedURLsByIndex[index] = urlString }
                     }
@@ -947,7 +997,7 @@ final class PostItemViewController: UIViewController {
             } else {
                 // Reconstruct array in the correct order
                 let orderedURLs = (0..<self.selectedImages.count).compactMap { uploadedURLsByIndex[$0] }
-                print("✅ Uploaded \(orderedURLs.count) images in correct order")
+                print("Uploaded \(orderedURLs.count) images in correct order")
                 completion(.success(orderedURLs))
             }
         }
@@ -998,10 +1048,10 @@ final class PostItemViewController: UIViewController {
         var docRef: DocumentReference?
         docRef = db.collection("lostItems").addDocument(data: data) { error in
             if let error = error {
-                print("❌ Error saving to Firestore: \(error.localizedDescription)")
+                print("Error saving to Firestore: \(error.localizedDescription)")
                 completion(.failure(error))
             } else {
-                print("✅ Document saved successfully with ID: \(docRef?.documentID ?? "unknown")")
+                print("Document saved successfully with ID: \(docRef?.documentID ?? "unknown")")
                 completion(.success(docRef?.documentID))
             }
         }
@@ -1102,11 +1152,11 @@ final class PostItemViewController: UIViewController {
         let alert = UIAlertController(title: "Add Photo", message: "Choose an option", preferredStyle: .actionSheet)
         
         alert.addAction(UIAlertAction(title: "Camera", style: .default) { [weak self] _ in
-            self?.presentImagePicker(sourceType: .camera)
+            self?.presentCameraPicker()
         })
         
         alert.addAction(UIAlertAction(title: "Photo Library", style: .default) { [weak self] _ in
-            self?.presentImagePicker(sourceType: .photoLibrary)
+            self?.presentPhotoPicker()
         })
         
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
@@ -1120,21 +1170,34 @@ final class PostItemViewController: UIViewController {
         present(alert, animated: true)
     }
     
-    private func presentImagePicker(sourceType: UIImagePickerController.SourceType) {
-        guard UIImagePickerController.isSourceTypeAvailable(sourceType) else {
-            showAlert(title: "Error", message: "This source type is not available on this device.")
+    private func presentCameraPicker() {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            showAlert(title: "Error", message: "Camera is not available on this device.")
             return
         }
         
         let picker = UIImagePickerController()
-        picker.sourceType = sourceType
+        picker.sourceType = .camera
         picker.delegate = self
         picker.allowsEditing = true
         present(picker, animated: true)
     }
+    
+    private func presentPhotoPicker() {
+        let remainingSlots = maxImages - selectedImages.count
+        guard remainingSlots > 0 else { return }
+        
+        var config = PHPickerConfiguration()
+        config.selectionLimit = remainingSlots
+        config.filter = .images
+        
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
 }
 
-// MARK: - UIImagePickerControllerDelegate
+// MARK: - UIImagePickerControllerDelegate (Camera and AI Assist)
 
 extension PostItemViewController: UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
@@ -1154,7 +1217,7 @@ extension PostItemViewController: UIImagePickerControllerDelegate, UINavigationC
                 // AI Assist flow - analyze the image
                 self.analyzeImageWithAI(image)
             } else {
-                // Regular flow - just add the image
+                // Camera flow - just add the single image
                 if self.selectedImages.count < self.maxImages {
                     self.selectedImages.append(image)
                     self.updateImagesDisplay()
@@ -1165,6 +1228,43 @@ extension PostItemViewController: UIImagePickerControllerDelegate, UINavigationC
     
     func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
         picker.dismiss(animated: true)
+    }
+}
+
+// MARK: - PHPickerViewControllerDelegate (Photo Library - Multiple Selection)
+
+extension PostItemViewController: PHPickerViewControllerDelegate {
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        
+        guard !results.isEmpty else { return }
+        
+        let remainingSlots = maxImages - selectedImages.count
+        let itemsToProcess = Array(results.prefix(remainingSlots))
+        
+        let group = DispatchGroup()
+        var loadedImages: [(index: Int, image: UIImage)] = []
+        let syncQueue = DispatchQueue(label: "com.hoofoundit.imagePicker")
+        
+        for (index, result) in itemsToProcess.enumerated() {
+            group.enter()
+            result.itemProvider.loadObject(ofClass: UIImage.self) { object, error in
+                defer { group.leave() }
+                if let image = object as? UIImage {
+                    syncQueue.sync {
+                        loadedImages.append((index, image))
+                    }
+                }
+            }
+        }
+        
+        group.notify(queue: .main) { [weak self] in
+            guard let self = self else { return }
+            // Sort by index to maintain selection order
+            let sortedImages = loadedImages.sorted(by: { $0.index < $1.index }).map { $0.image }
+            self.selectedImages.append(contentsOf: sortedImages)
+            self.updateImagesDisplay()
+        }
     }
 }
 
@@ -1183,23 +1283,24 @@ extension PostItemViewController: GMSAutocompleteViewControllerDelegate {
             selectedStoredAtPlaceName = locationName
             selectedStoredAtLatitude = coordinate.latitude
             selectedStoredAtLongitude = coordinate.longitude
-            print("📍 Selected stored at location: \(locationName)")
+            print("Selected stored at location: \(locationName)")
             
         case .foundAt:
             foundAtLocationTextField.text = locationName
             selectedFoundAtPlaceName = locationName
             selectedFoundAtLatitude = coordinate.latitude
             selectedFoundAtLongitude = coordinate.longitude
-            print("📍 Selected found at location: \(locationName)")
+            updateFoundAtLocationRightView()
+            print("Selected found at location: \(locationName)")
         }
         
-        print("📍 Coordinates: \(coordinate.latitude), \(coordinate.longitude)")
+        print("Coordinates: \(coordinate.latitude), \(coordinate.longitude)")
         
         dismiss(animated: true)
     }
     
     func viewController(_ viewController: GMSAutocompleteViewController, didFailAutocompleteWithError error: Error) {
-        print("❌ Places Autocomplete error: \(error.localizedDescription)")
+        print("Places Autocomplete error: \(error.localizedDescription)")
         dismiss(animated: true)
     }
     
@@ -1260,7 +1361,7 @@ extension PostItemViewController: CLLocationManagerDelegate {
             var locationName = "Current Location"
             
             if let error = error {
-                print("❌ Reverse geocoding error: \(error.localizedDescription)")
+                print("Reverse geocoding error: \(error.localizedDescription)")
                 locationName = "Current Location (\(String(format: "%.4f", coord.latitude)), \(String(format: "%.4f", coord.longitude)))"
             } else if let placemark = placemarks?.first {
                 var locationParts: [String] = []
@@ -1285,22 +1386,23 @@ extension PostItemViewController: CLLocationManagerDelegate {
                 self.selectedStoredAtPlaceName = locationName
                 self.selectedStoredAtLatitude = coord.latitude
                 self.selectedStoredAtLongitude = coord.longitude
-                print("📍 Current stored at location: \(locationName)")
+                print("Current stored at location: \(locationName)")
                 
             case .foundAt:
                 self.foundAtLocationTextField.text = locationName
                 self.selectedFoundAtPlaceName = locationName
                 self.selectedFoundAtLatitude = coord.latitude
                 self.selectedFoundAtLongitude = coord.longitude
-                print("📍 Current found at location: \(locationName)")
+                self.updateFoundAtLocationRightView()
+                print("Current found at location: \(locationName)")
             }
             
-            print("📍 Coordinates: \(coord.latitude), \(coord.longitude)")
+            print("Coordinates: \(coord.latitude), \(coord.longitude)")
         }
     }
     
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        print("❌ Location error: \(error.localizedDescription)")
+        print("Location error: \(error.localizedDescription)")
         showAlert(title: "Location Error", message: "Unable to get your current location. Please try again.")
     }
     

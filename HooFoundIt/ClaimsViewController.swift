@@ -12,7 +12,7 @@ import FirebaseFirestore
 final class ClaimsViewController: UIViewController {
     
     private let searchBar = UISearchBar()
-    private let segmentedControl = UISegmentedControl(items: ["Incoming", "Outgoing"])
+    private let segmentedControl = UISegmentedControl(items: ["Received", "Sent"])
     private let tableView = UITableView()
     private let emptyLabel = UILabel()
     
@@ -31,12 +31,20 @@ final class ClaimsViewController: UIViewController {
         title = "Claims"
         view.backgroundColor = UIColor(red: 0.10755298256220258, green: 0.13179904939234063, blue: 0.32149043227687024, alpha: 1)
         
+        // Set navigation bar title to white for blue background
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithTransparentBackground()
+        appearance.titleTextAttributes = [.foregroundColor: UIColor.white]
+        appearance.largeTitleTextAttributes = [.foregroundColor: UIColor.white]
+        navigationItem.standardAppearance = appearance
+        navigationItem.scrollEdgeAppearance = appearance
+        
         setupUI()
         loadClaims()
         
         // Listen for Firebase auth changes
         authListener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
-            print("🔄 Auth state changed: \(user?.email ?? "signed out")")
+            print("Auth state changed: \(user?.email ?? "signed out")")
             self?.loadClaims()
         }
     }
@@ -55,7 +63,14 @@ final class ClaimsViewController: UIViewController {
         searchBar.translatesAutoresizingMaskIntoConstraints = false
         searchBar.searchBarStyle = .minimal
         searchBar.backgroundImage = UIImage()
+        searchBar.returnKeyType = .done
+        searchBar.enablesReturnKeyAutomatically = false
         view.addSubview(searchBar)
+        
+        // Tap gesture to dismiss keyboard
+        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
         
         // Segmented control
         segmentedControl.selectedSegmentIndex = 0
@@ -76,6 +91,7 @@ final class ClaimsViewController: UIViewController {
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 120
         tableView.separatorStyle = .none
+        tableView.keyboardDismissMode = .onDrag
         view.addSubview(tableView)
         
         // Empty state label
@@ -112,6 +128,10 @@ final class ClaimsViewController: UIViewController {
         updateEmptyState()
     }
     
+    @objc private func dismissKeyboard() {
+        searchBar.resignFirstResponder()
+    }
+    
     private func loadClaims() {
         // ALWAYS remove existing listener first to prevent stale auth issues
         claimsListener?.remove()
@@ -119,10 +139,12 @@ final class ClaimsViewController: UIViewController {
         
         guard let currentUser = Auth.auth().currentUser,
               let userEmail = currentUser.email else {
-            print("⚠️ No authenticated user found for claims")
+            print("No authenticated user found for claims")
             self.currentUserEmail = nil
             incomingClaims = []
             outgoingClaims = []
+            filteredIncomingClaims = []
+            filteredOutgoingClaims = []
             tableView.reloadData()
             updateEmptyState()
             return
@@ -131,20 +153,20 @@ final class ClaimsViewController: UIViewController {
         // Store the current user email to validate listener callbacks
         self.currentUserEmail = userEmail
         
-        print("👤 Current user: \(userEmail)")
-        print("🆔 User UID: \(currentUser.uid)")
+        print("Current user: \(userEmail)")
+        print("User UID: \(currentUser.uid)")
         
         // Force refresh the token to ensure we have latest permissions
         currentUser.getIDTokenForcingRefresh(true) { token, error in
             if let error = error {
-                print("❌ Error refreshing token: \(error.localizedDescription)")
+                print("Error refreshing token: \(error.localizedDescription)")
             } else if let token = token {
-                print("🔑 Auth token refreshed (length: \(token.count))")
+                print("Auth token refreshed (length: \(token.count))")
             }
         }
         
         // Listen for all claims related to this user
-        print("🎧 Setting up claims listener for user: \(userEmail)")
+        print("Setting up claims listener for user: \(userEmail)")
         
         claimsListener = db.collection("claimRequests")
             .addSnapshotListener { [weak self] snapshot, error in
@@ -153,12 +175,12 @@ final class ClaimsViewController: UIViewController {
                 // CRITICAL: Check if user changed since listener was set up
                 guard let listenerUserEmail = self.currentUserEmail,
                       listenerUserEmail == userEmail else {
-                    print("⚠️ Ignoring listener callback - user changed from \(userEmail) to \(self.currentUserEmail ?? "nil")")
+                    print("Ignoring listener callback - user changed from \(userEmail) to \(self.currentUserEmail ?? "nil")")
                     return
                 }
                 
                 if let error = error {
-                    print("❌ Error fetching claims: \(error.localizedDescription)")
+                    print("Error fetching claims: \(error.localizedDescription)")
                     
                     // Clear claims and update UI even on error
                     self.incomingClaims = []
@@ -169,11 +191,11 @@ final class ClaimsViewController: UIViewController {
                 }
                 
                 guard let documents = snapshot?.documents else {
-                    print("⚠️ No claim documents found")
+                    print("No claim documents found")
                     return
                 }
                 
-                print("📦 Found \(documents.count) claim documents")
+                print("Found \(documents.count) claim documents")
                 
                 var incoming: [ClaimRequest] = []
                 var outgoing: [ClaimRequest] = []
@@ -218,7 +240,7 @@ final class ClaimsViewController: UIViewController {
                     }
                 }
                 
-                print("📊 Total: \(incoming.count) incoming, \(outgoing.count) outgoing claims for \(listenerUserEmail)")
+                print("Total: \(incoming.count) incoming, \(outgoing.count) outgoing claims for \(listenerUserEmail)")
                 
                 self.incomingClaims = incoming.sorted { $0.timestamp > $1.timestamp }
                 self.outgoingClaims = outgoing.sorted { $0.timestamp > $1.timestamp }
@@ -310,10 +332,10 @@ final class ClaimsViewController: UIViewController {
                 guard let self = self else { return }
                 
                 if let error = error {
-                    print("❌ Error denying claim: \(error.localizedDescription)")
+                    print("Error denying claim: \(error.localizedDescription)")
                     self.showAlert(title: "Error", message: "Failed to deny claim. Please try again.")
                 } else {
-                    print("✅ Claim denied successfully")
+                    print("Claim denied successfully")
                     // Check if there are other pending/approved claims
                     self.checkAndResetItemStatus(for: claim.itemID)
                 }
@@ -329,13 +351,13 @@ final class ClaimsViewController: UIViewController {
                 guard let self = self else { return }
                 
                 if let error = error {
-                    print("❌ Error fetching claims: \(error.localizedDescription)")
+                    print("Error fetching claims: \(error.localizedDescription)")
                     self.showAlert(title: "Error", message: "Failed to process claim. Please try again.")
                     return
                 }
                 
                 guard let documents = snapshot?.documents else {
-                    print("⚠️ No claims found")
+                    print("No claims found")
                     return
                 }
                 
@@ -352,7 +374,7 @@ final class ClaimsViewController: UIViewController {
                         let status = doc.data()["status"] as? String
                         if status == "pending" {
                             batch.updateData(["status": "denied"], forDocument: claimRef)
-                            print("🚫 Denying other claim: \(doc.documentID)")
+                            print("Denying other claim: \(doc.documentID)")
                         }
                     }
                 }
@@ -366,10 +388,10 @@ final class ClaimsViewController: UIViewController {
                 
                 batch.commit { error in
                     if let error = error {
-                        print("❌ Error processing claims: \(error.localizedDescription)")
+                        print("Error processing claims: \(error.localizedDescription)")
                         self.showAlert(title: "Error", message: "Failed to process claim. Please try again.")
                     } else {
-                        print("✅ Claim approved and other claims denied successfully")
+                        print("Claim approved and other claims denied successfully")
                         NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
                     }
                 }
@@ -385,7 +407,7 @@ final class ClaimsViewController: UIViewController {
                 guard let self = self else { return }
                 
                 if let error = error {
-                    print("❌ Error checking other claims: \(error.localizedDescription)")
+                    print("Error checking other claims: \(error.localizedDescription)")
                     return
                 }
                 
@@ -397,14 +419,14 @@ final class ClaimsViewController: UIViewController {
                         "claimedBy": FieldValue.delete()
                     ]) { error in
                         if let error = error {
-                            print("❌ Error resetting item status: \(error.localizedDescription)")
+                            print("Error resetting item status: \(error.localizedDescription)")
                         } else {
-                            print("✅ Item status reset to unclaimed")
+                            print("Item status reset to unclaimed")
                             NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
                         }
                     }
                 } else {
-                    print("ℹ️ Other claims exist, keeping item status")
+                    print("Other claims exist, keeping item status")
                     NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
                 }
             }
@@ -432,12 +454,12 @@ final class ClaimsViewController: UIViewController {
             guard let self = self else { return }
             
             if let error = error {
-                print("❌ Error deleting claim: \(error.localizedDescription)")
+                print("Error deleting claim: \(error.localizedDescription)")
                 self.showAlert(title: "Error", message: "Failed to cancel claim. Please try again.")
                 return
             }
             
-            print("✅ Claim deleted successfully")
+            print("Claim deleted successfully")
             
             // Check if there are other claims and reset item status if needed
             self.checkAndResetItemStatus(for: claim.itemID)
@@ -494,7 +516,7 @@ extension ClaimsViewController: UITableViewDelegate {
             guard let self = self else { return }
             
             if let error = error {
-                print("❌ Error fetching item: \(error.localizedDescription)")
+                print("Error fetching item: \(error.localizedDescription)")
                 self.showAlert(title: "Error", message: "Failed to load item details.")
                 return
             }
@@ -504,7 +526,7 @@ extension ClaimsViewController: UITableViewDelegate {
                   let description = data["description"] as? String,
                   let storedAtLocation = data["storedAtLocation"] as? String,
                   let date = data["date"] as? String else {
-                print("❌ Error: Missing required fields")
+                print("Error: Missing required fields")
                 self.showAlert(title: "Error", message: "Failed to load item details.")
                 return
             }
@@ -755,7 +777,16 @@ extension ClaimsViewController: UISearchBarDelegate {
         searchBar.resignFirstResponder()
     }
     
+    func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
+        searchBar.showsCancelButton = true
+    }
+    
+    func searchBarTextDidEndEditing(_ searchBar: UISearchBar) {
+        searchBar.showsCancelButton = false
+    }
+    
     func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
+        searchBar.resignFirstResponder()
         searchBar.text = ""
         searchBar.resignFirstResponder()
         applySearchFilter()

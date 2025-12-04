@@ -11,7 +11,8 @@ import FirebaseFirestore
 
 final class ItemDetailViewController: UIViewController {
     
-    private let item: LostItem
+    private var item: LostItem
+    private let db = Firestore.firestore()
     private let scrollView = UIScrollView()
     private let contentView = UIView()
     private let imagesCollectionView: UICollectionView
@@ -26,6 +27,12 @@ final class ItemDetailViewController: UIViewController {
     private let descriptionLabel = UILabel()
     private let contactLabel = UILabel()
     private let claimButton = UIButton(type: .system)
+    
+    // Edit/Delete buttons for owner
+    private let editButton = UIButton(type: .system)
+    private let deleteButton = UIButton(type: .system)
+    private let ownerButtonsStack = UIStackView()
+    private let buttonsContainerStack = UIStackView()  // Vertical stack to hold all buttons
     
     init(item: LostItem) {
         self.item = item
@@ -49,6 +56,69 @@ final class ItemDetailViewController: UIViewController {
         
         setupUI()
         configure()
+        
+        // Listen for item updates
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(itemsDidUpdate),
+            name: .lostItemsDidUpdate,
+            object: nil
+        )
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+    
+    @objc private func itemsDidUpdate() {
+        // Reload item data from Firestore
+        guard let docID = item.documentID else { return }
+        
+        db.collection("lostItems").document(docID).getDocument { [weak self] snapshot, error in
+            guard let self = self,
+                  let data = snapshot?.data(),
+                  let title = data["title"] as? String,
+                  let description = data["description"] as? String,
+                  let storedAtLocation = data["storedAtLocation"] as? String,
+                  let date = data["date"] as? String else {
+                return
+            }
+            
+            let foundAtLocation = data["foundAtLocation"] as? String
+            let contact = data["contact"] as? String
+            let imageURLs = data["imageURLs"] as? [String]
+            let storedAtLatitude = data["storedAtLatitude"] as? Double
+            let storedAtLongitude = data["storedAtLongitude"] as? Double
+            let foundAtLatitude = data["foundAtLatitude"] as? Double
+            let foundAtLongitude = data["foundAtLongitude"] as? Double
+            let posterEmail = data["posterEmail"] as? String
+            let claimStatusString = data["claimStatus"] as? String ?? "Unclaimed"
+            let claimStatus = ClaimStatus(rawValue: claimStatusString) ?? .unclaimed
+            let claimedBy = data["claimedBy"] as? String
+            
+            self.item = LostItem(
+                title: title,
+                description: description,
+                storedAtLocation: storedAtLocation,
+                foundAtLocation: foundAtLocation,
+                date: date,
+                contact: contact,
+                imageURLs: imageURLs,
+                documentID: docID,
+                storedAtLatitude: storedAtLatitude,
+                storedAtLongitude: storedAtLongitude,
+                foundAtLatitude: foundAtLatitude,
+                foundAtLongitude: foundAtLongitude,
+                posterEmail: posterEmail,
+                claimStatus: claimStatus,
+                claimedBy: claimedBy
+            )
+            
+            DispatchQueue.main.async {
+                self.configure()
+                self.imagesCollectionView.reloadData()
+            }
+        }
     }
     
     private func setupUI() {
@@ -83,6 +153,9 @@ final class ItemDetailViewController: UIViewController {
         
         titleLabel.font = .systemFont(ofSize: 24, weight: .bold)
         titleLabel.numberOfLines = 0
+        // Allow title to compress/truncate to make room for badge
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         titleStack.addArrangedSubview(titleLabel)
         
         verifiedBadge.setTitle("✓ UVA", for: .normal)
@@ -91,6 +164,9 @@ final class ItemDetailViewController: UIViewController {
         verifiedBadge.backgroundColor = .systemBlue.withAlphaComponent(0.15)
         verifiedBadge.layer.cornerRadius = 12
         verifiedBadge.contentEdgeInsets = UIEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
+        // Badge should never compress - always show fully
+        verifiedBadge.setContentHuggingPriority(.required, for: .horizontal)
+        verifiedBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
         verifiedBadge.addTarget(self, action: #selector(showVerifiedMessage), for: .touchUpInside)
         verifiedBadge.isHidden = true
         titleStack.addArrangedSubview(verifiedBadge)
@@ -135,6 +211,12 @@ final class ItemDetailViewController: UIViewController {
         contactLabel.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(contactLabel)
         
+        // Buttons container stack (vertical - holds claim button and owner buttons)
+        buttonsContainerStack.axis = .vertical
+        buttonsContainerStack.spacing = 12
+        buttonsContainerStack.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(buttonsContainerStack)
+        
         // Claim button
         claimButton.setTitle("Submit Claim", for: .normal)
         claimButton.backgroundColor = .systemOrange
@@ -142,9 +224,35 @@ final class ItemDetailViewController: UIViewController {
         claimButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
         claimButton.layer.cornerRadius = 12
         claimButton.addTarget(self, action: #selector(submitClaim), for: .touchUpInside)
-        claimButton.translatesAutoresizingMaskIntoConstraints = false
         claimButton.isHidden = true
-        contentView.addSubview(claimButton)
+        claimButton.heightAnchor.constraint(equalToConstant: 50).isActive = true
+        buttonsContainerStack.addArrangedSubview(claimButton)
+        
+        // Owner buttons stack (edit & delete - horizontal)
+        ownerButtonsStack.axis = .horizontal
+        ownerButtonsStack.spacing = 12
+        ownerButtonsStack.distribution = .fillEqually
+        ownerButtonsStack.isHidden = true
+        ownerButtonsStack.heightAnchor.constraint(equalToConstant: 50).isActive = true
+        buttonsContainerStack.addArrangedSubview(ownerButtonsStack)
+        
+        // Edit button
+        editButton.setTitle("Edit", for: .normal)
+        editButton.backgroundColor = .systemOrange
+        editButton.setTitleColor(.white, for: .normal)
+        editButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+        editButton.layer.cornerRadius = 12
+        editButton.addTarget(self, action: #selector(editTapped), for: .touchUpInside)
+        ownerButtonsStack.addArrangedSubview(editButton)
+        
+        // Delete button
+        deleteButton.setTitle("Delete", for: .normal)
+        deleteButton.backgroundColor = .systemRed
+        deleteButton.setTitleColor(.white, for: .normal)
+        deleteButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+        deleteButton.layer.cornerRadius = 12
+        deleteButton.addTarget(self, action: #selector(deleteTapped), for: .touchUpInside)
+        ownerButtonsStack.addArrangedSubview(deleteButton)
         
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -194,11 +302,10 @@ final class ItemDetailViewController: UIViewController {
             contactLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
             contactLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
             
-            claimButton.topAnchor.constraint(equalTo: contactLabel.bottomAnchor, constant: 24),
-            claimButton.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
-            claimButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
-            claimButton.heightAnchor.constraint(equalToConstant: 50),
-            claimButton.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -20)
+            buttonsContainerStack.topAnchor.constraint(equalTo: contactLabel.bottomAnchor, constant: 24),
+            buttonsContainerStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
+            buttonsContainerStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
+            buttonsContainerStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -20)
         ])
     }
     
@@ -236,6 +343,17 @@ final class ItemDetailViewController: UIViewController {
             statusLabel.textColor = .systemGray
         }
         
+        // Check if current user is the owner (poster) or admin
+        let isOwner: Bool
+        if let currentUser = Auth.auth().currentUser, let posterEmail = item.posterEmail {
+            isOwner = (posterEmail == currentUser.email) || AdminConfig.isCurrentUserAdmin()
+        } else {
+            isOwner = false
+        }
+        
+        // Show owner buttons (edit/delete) if user owns this post
+        ownerButtonsStack.isHidden = !isOwner
+        
         // Show claim button if eligible (not the poster and item is unclaimed or pending)
         if let currentUser = Auth.auth().currentUser,
            (item.claimStatus == .unclaimed || item.claimStatus == .pending) {
@@ -245,6 +363,11 @@ final class ItemDetailViewController: UIViewController {
             } else {
                 // If no poster email, allow claiming
                 claimButton.isHidden = false
+            }
+            
+            // Check if user has already submitted a claim for this item
+            if !claimButton.isHidden, let itemID = item.documentID {
+                checkExistingClaim(itemID: itemID, userEmail: currentUser.email ?? "")
             }
         }
         
@@ -265,6 +388,62 @@ final class ItemDetailViewController: UIViewController {
         present(alert, animated: true)
     }
     
+    @objc private func editTapped() {
+        let editVC = EditPostViewController(item: item)
+        editVC.modalPresentationStyle = .fullScreen
+        present(editVC, animated: true)
+    }
+    
+    @objc private func deleteTapped() {
+        let alert = UIAlertController(
+            title: "Delete Post",
+            message: "Are you sure you want to delete \"\(item.title)\"? This action cannot be undone.",
+            preferredStyle: .alert
+        )
+        
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+            self?.performDelete()
+        })
+        
+        present(alert, animated: true)
+    }
+    
+    private func performDelete() {
+        guard let docID = item.documentID else {
+            showAlert(title: "Error", message: "Unable to delete this item.")
+            return
+        }
+        
+        let db = Firestore.firestore()
+        db.collection("lostItems").document(docID).delete { [weak self] error in
+            if let error = error {
+                self?.showAlert(title: "Error", message: "Failed to delete: \(error.localizedDescription)")
+            } else {
+                NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
+                self?.navigationController?.popViewController(animated: true)
+            }
+        }
+    }
+    
+    private func checkExistingClaim(itemID: String, userEmail: String) {
+        db.collection("claimRequests")
+            .whereField("itemID", isEqualTo: itemID)
+            .whereField("claimerEmail", isEqualTo: userEmail)
+            .getDocuments { [weak self] snapshot, error in
+                guard let self = self else { return }
+                
+                if let documents = snapshot?.documents, !documents.isEmpty {
+                    // User has already submitted a claim
+                    DispatchQueue.main.async {
+                        self.claimButton.setTitle("Claim Requested", for: .normal)
+                        self.claimButton.backgroundColor = .systemGray
+                        self.claimButton.isEnabled = false
+                    }
+                }
+            }
+    }
+    
     @objc private func submitClaim() {
         guard let currentUserEmail = Auth.auth().currentUser?.email,
               let posterEmail = item.posterEmail,
@@ -273,8 +452,44 @@ final class ItemDetailViewController: UIViewController {
             return
         }
         
-        let db = Firestore.firestore()
+        // Disable button while processing
+        claimButton.isEnabled = false
+        claimButton.setTitle("Submitting...", for: .normal)
         
+        // First check if user has already submitted a claim
+        db.collection("claimRequests")
+            .whereField("itemID", isEqualTo: itemID)
+            .whereField("claimerEmail", isEqualTo: currentUserEmail)
+            .getDocuments { [weak self] snapshot, error in
+                guard let self = self else { return }
+                
+                if let error = error {
+                    print("Error checking existing claims: \(error.localizedDescription)")
+                    DispatchQueue.main.async {
+                        self.claimButton.isEnabled = true
+                        self.claimButton.setTitle("Submit Claim", for: .normal)
+                        self.showAlert(title: "Error", message: "Failed to submit claim. Please try again.")
+                    }
+                    return
+                }
+                
+                if let documents = snapshot?.documents, !documents.isEmpty {
+                    // User already has a claim
+                    DispatchQueue.main.async {
+                        self.claimButton.setTitle("Claim Requested", for: .normal)
+                        self.claimButton.backgroundColor = .systemGray
+                        self.claimButton.isEnabled = false
+                        self.showAlert(title: "Already Claimed", message: "You have already submitted a claim for this item.")
+                    }
+                    return
+                }
+                
+                // No existing claim, proceed with submission
+                self.createClaim(itemID: itemID, currentUserEmail: currentUserEmail, posterEmail: posterEmail)
+            }
+    }
+    
+    private func createClaim(itemID: String, currentUserEmail: String, posterEmail: String) {
         let claimData: [String: Any] = [
             "itemID": itemID,
             "itemTitle": item.title,
@@ -284,31 +499,41 @@ final class ItemDetailViewController: UIViewController {
             "timestamp": FieldValue.serverTimestamp()
         ]
         
-        print("📝 Creating claim: \(currentUserEmail) wants \(item.title) from \(posterEmail)")
+        print("Creating claim: \(currentUserEmail) wants \(item.title) from \(posterEmail)")
         
         db.collection("claimRequests").addDocument(data: claimData) { [weak self] error in
+            guard let self = self else { return }
+            
             if let error = error {
-                print("❌ Error submitting claim: \(error.localizedDescription)")
-                print("❌ Error code: \((error as NSError).code)")
-                self?.showAlert(title: "Error", message: "Failed to submit claim. Please try again.")
+                print("Error submitting claim: \(error.localizedDescription)")
+                print("Error code: \((error as NSError).code)")
+                DispatchQueue.main.async {
+                    self.claimButton.isEnabled = true
+                    self.claimButton.setTitle("Submit Claim", for: .normal)
+                    self.showAlert(title: "Error", message: "Failed to submit claim. Please try again.")
+                }
                 return
             }
             
-            print("✅ Claim document created successfully")
+            print("Claim document created successfully")
             
-            db.collection("lostItems").document(itemID).updateData([
+            self.db.collection("lostItems").document(itemID).updateData([
                 "claimStatus": ClaimStatus.pending.rawValue
             ]) { error in
                 if let error = error {
-                    print("❌ Error updating item status: \(error.localizedDescription)")
+                    print("Error updating item status: \(error.localizedDescription)")
                 }
                 
-                print("✅ Claim submitted successfully")
-                self?.showAlert(title: "Success", message: "Your claim has been submitted!") {
-                    self?.navigationController?.popViewController(animated: true)
-                }
+                print("Claim submitted successfully")
                 
-                NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
+                DispatchQueue.main.async {
+                    self.claimButton.setTitle("Claim Requested", for: .normal)
+                    self.claimButton.backgroundColor = .systemGray
+                    self.claimButton.isEnabled = false
+                    
+                    self.showAlert(title: "Success", message: "Your claim has been submitted!")
+                    NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
+                }
             }
         }
     }

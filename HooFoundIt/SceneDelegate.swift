@@ -55,8 +55,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Ensure initial view matches launch screen for a seamless transition
         tabBarController.view.backgroundColor = brandBackground
 
-        // Set view controllers
-        tabBarController.viewControllers = [profileNav, postNav, listNav, mapNav, claimsNav]
+        // Set view controllers - Order: Lost Items, Map, Post, Claims, Profile
+        tabBarController.viewControllers = [listNav, mapNav, postNav, claimsNav, profileNav]
         
         // Set delegate after map is created
         postVC.delegate = mapVC
@@ -98,21 +98,21 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         Auth.auth().signIn(withEmail: emailToUse, link: link) { [weak self] result, error in
             if let error = error { 
-                print("❌ Sign-in error: \(error.localizedDescription)")
+                print("Sign-in error: \(error.localizedDescription)")
                 self?.presentAlert(title: "Sign-in failed", message: error.localizedDescription)
                 return 
             }
             
             if let user = result?.user {
-                print("✅ User signed in: \(user.email ?? "unknown")")
-                print("🔑 User ID: \(user.uid)")
+                print("User signed in: \(user.email ?? "unknown")")
+                print("User ID: \(user.uid)")
                 
                 // Force token refresh immediately after sign-in
                 user.getIDTokenForcingRefresh(true) { token, tokenError in
                     if let token = token {
-                        print("✅ Token refreshed after sign-in (length: \(token.count))")
+                        print("Token refreshed after sign-in (length: \(token.count))")
                     } else if let tokenError = tokenError {
-                        print("❌ Token refresh failed: \(tokenError.localizedDescription)")
+                        print("Token refresh failed: \(tokenError.localizedDescription)")
                     }
                 }
             }

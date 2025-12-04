@@ -33,6 +33,15 @@ final class ProfileViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.10755298256220258, green: 0.13179904939234063, blue: 0.32149043227687024, alpha: 1)
         title = "Profile"
+        
+        // Set navigation bar title to white for blue background
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithTransparentBackground()
+        appearance.titleTextAttributes = [.foregroundColor: UIColor.white]
+        appearance.largeTitleTextAttributes = [.foregroundColor: UIColor.white]
+        navigationItem.standardAppearance = appearance
+        navigationItem.scrollEdgeAppearance = appearance
+        
         layoutUI()
         wireAuthListener()
         updateUI(for: Auth.auth().currentUser)
@@ -102,6 +111,8 @@ final class ProfileViewController: UIViewController {
         searchBar.translatesAutoresizingMaskIntoConstraints = false
         searchBar.searchBarStyle = .minimal
         searchBar.isHidden = true
+        searchBar.returnKeyType = .done
+        searchBar.enablesReturnKeyAutomatically = false  // Allow return key even when empty
         // Style the search bar for dark background
         searchBar.barTintColor = .clear
         searchBar.backgroundColor = .clear
@@ -116,6 +127,11 @@ final class ProfileViewController: UIViewController {
         }
         containerView.addSubview(searchBar)
         
+        // Tap gesture to dismiss keyboard
+        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
+        
         // Setup table view
         tableView.translatesAutoresizingMaskIntoConstraints = false
         tableView.backgroundColor = .clear
@@ -125,6 +141,7 @@ final class ProfileViewController: UIViewController {
         tableView.isHidden = true
         tableView.rowHeight = 110
         tableView.separatorStyle = .none
+        tableView.keyboardDismissMode = .onDrag  // Dismiss keyboard when scrolling
         containerView.addSubview(tableView)
 
         NSLayoutConstraint.activate([
@@ -227,7 +244,7 @@ final class ProfileViewController: UIViewController {
                 guard let self = self else { return }
                 
                 if let error = error {
-                    print("❌ Error fetching my posts: \(error.localizedDescription)")
+                    print("Error fetching my posts: \(error.localizedDescription)")
                     return
                 }
                 
@@ -314,6 +331,10 @@ final class ProfileViewController: UIViewController {
     @objc private func tapSignOut() {
         try? Auth.auth().signOut()
         updateUI(for: nil)
+    }
+    
+    @objc private func dismissKeyboard() {
+        searchBar.resignFirstResponder()
     }
 
     private func sendMagicLink(to email: String) {
@@ -564,7 +585,10 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
     }
     
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        // Tapping the cell itself doesn't do anything - use the buttons
+        tableView.deselectRow(at: indexPath, animated: true)
+        let item = filteredPosts[indexPath.row]
+        let detailVC = ItemDetailViewController(item: item)
+        navigationController?.pushViewController(detailVC, animated: true)
     }
     
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
@@ -611,7 +635,7 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
                         let storageRef = storage.reference(forURL: imageURL)
                         storageRef.delete { error in
                             if let error = error {
-                                print("⚠️ Failed to delete image: \(error.localizedDescription)")
+                                print("Failed to delete image: \(error.localizedDescription)")
                             }
                         }
                     }
@@ -628,16 +652,16 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
             .whereField("itemID", isEqualTo: itemID)
             .getDocuments { snapshot, error in
                 if let error = error {
-                    print("❌ Error fetching claims for deletion: \(error.localizedDescription)")
+                    print("Error fetching claims for deletion: \(error.localizedDescription)")
                     return
                 }
                 
                 guard let documents = snapshot?.documents, !documents.isEmpty else {
-                    print("ℹ️ No claims to delete for item \(itemID)")
+                    print("No claims to delete for item \(itemID)")
                     return
                 }
                 
-                print("🗑️ Deleting \(documents.count) claims for item \(itemID)")
+                print("Deleting \(documents.count) claims for item \(itemID)")
                 
                 let batch = self.db.batch()
                 for doc in documents {
@@ -646,9 +670,9 @@ extension ProfileViewController: UITableViewDelegate, UITableViewDataSource {
                 
                 batch.commit { error in
                     if let error = error {
-                        print("❌ Error deleting associated claims: \(error.localizedDescription)")
+                        print("Error deleting associated claims: \(error.localizedDescription)")
                     } else {
-                        print("✅ Successfully deleted \(documents.count) associated claims")
+                        print("Successfully deleted \(documents.count) associated claims")
                     }
                 }
             }
@@ -662,6 +686,18 @@ extension ProfileViewController: UISearchBarDelegate {
     }
     
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
+        searchBar.resignFirstResponder()
+    }
+    
+    func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
+        searchBar.showsCancelButton = true
+    }
+    
+    func searchBarTextDidEndEditing(_ searchBar: UISearchBar) {
+        searchBar.showsCancelButton = false
+    }
+    
+    func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
         searchBar.resignFirstResponder()
     }
 }

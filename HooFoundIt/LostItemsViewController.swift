@@ -88,6 +88,9 @@ final class MapViewController: UIViewController {
         mapView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(mapView)
         
+        // Setup tap gesture on map to dismiss keyboard
+        setupMapGestures()
+        
         NSLayoutConstraint.activate([
             searchBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             searchBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -140,7 +143,20 @@ final class MapViewController: UIViewController {
         searchBar.delegate = self
         searchBar.translatesAutoresizingMaskIntoConstraints = false
         searchBar.searchBarStyle = .minimal
+        searchBar.returnKeyType = .done
+        searchBar.enablesReturnKeyAutomatically = false
         view.addSubview(searchBar)
+    }
+    
+    private func setupMapGestures() {
+        // Tap gesture to dismiss keyboard (on the map area)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+        tap.cancelsTouchesInView = false
+        mapView.addGestureRecognizer(tap)
+    }
+    
+    @objc private func dismissKeyboard() {
+        searchBar.resignFirstResponder()
     }
     
     private func setupLocationSegmentedControl() {
@@ -155,12 +171,12 @@ final class MapViewController: UIViewController {
         closeInfoWindow()
         
         currentLocationType = locationSegmentedControl.selectedSegmentIndex == 0 ? .storedAt : .foundAt
-        print("🗺️ Map: Switching to \(currentLocationType == .storedAt ? "Stored At" : "Found At") view")
+        print("Map: Switching to \(currentLocationType == .storedAt ? "Stored At" : "Found At") view")
         plotItems(filteredItems)
     }
     
     @objc private func itemsDidUpdate() {
-        print("📢 Map: Items updated notification received")
+        print("Map: Items updated notification received")
         DispatchQueue.main.async {
             self.loadItems()
         }
@@ -380,7 +396,7 @@ final class MapViewController: UIViewController {
     // MARK: - Load and plot items
 
     private func loadItems() {
-        print("🗺️ Map: Loading items...")
+        print("Map: Loading items...")
         allItems = LostItemsManager.shared.allItems
         filteredItems = allItems
         plotItems(filteredItems)
@@ -392,7 +408,7 @@ final class MapViewController: UIViewController {
         markerItemMap.removeAll()
         
         guard !items.isEmpty else {
-            print("🗺️ Map: No items found, centering on Charlottesville")
+            print("Map: No items found, centering on Charlottesville")
             let uvaCenter = CLLocationCoordinate2D(latitude: 38.0336, longitude: -78.5080)
             mapView.animate(toLocation: uvaCenter)
             mapView.animate(toZoom: 13)
@@ -411,18 +427,18 @@ final class MapViewController: UIViewController {
                 locationName = item.storedAtLocation
                 lat = item.storedAtLatitude
                 lon = item.storedAtLongitude
-                print("🗺️ Map: Plotting \(item.title) at stored location: \(locationName)")
+                print("Map: Plotting \(item.title) at stored location: \(locationName)")
                 
             case .foundAt:
                 // Skip items without a found at location
                 guard let foundAtLoc = item.foundAtLocation else {
-                    print("🗺️ Map: Skipping \(item.title) - no found at location")
+                    print("Map: Skipping \(item.title) - no found at location")
                     continue
                 }
                 locationName = foundAtLoc
                 lat = item.foundAtLatitude
                 lon = item.foundAtLongitude
-                print("🗺️ Map: Plotting \(item.title) at found location: \(locationName)")
+                print("Map: Plotting \(item.title) at found location: \(locationName)")
             }
             
             let snippet = "\(item.description)\n• \(item.date)"
@@ -484,7 +500,7 @@ final class MapViewController: UIViewController {
         // Check common locations (case-insensitive)
         let normalizedName = locationName.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         if let commonCoord = commonLocations[normalizedName] {
-            print("✅ Map: Using preset coordinates for '\(locationName)'")
+            print("Map: Using preset coordinates for '\(locationName)'")
             geocodeCache[locationName] = commonCoord
             
             if centerOnly {
@@ -499,16 +515,16 @@ final class MapViewController: UIViewController {
         }
 
         // Try geocoding with Apple's service
-        print("🔍 Map: Geocoding '\(locationName)' with Apple CLGeocoder...")
+        print("Map: Geocoding '\(locationName)' with Apple CLGeocoder...")
         geocoder.geocodeAddressString("\(locationName), Charlottesville, VA") { [weak self] placemarks, error in
             guard let self = self else { completion?(nil); return }
             
             if let error = error {
                 let nsError = error as NSError
                 if nsError.domain == kCLErrorDomain as String && nsError.code == 8 {
-                    print("⚠️ Map: Geocoding rate limited/network error for '\(locationName)' - using UVA default")
+                    print("Map: Geocoding rate limited/network error for '\(locationName)' - using UVA default")
                 } else {
-                    print("❌ Map: Geocoding error for '\(locationName)': \(error.localizedDescription)")
+                    print("Map: Geocoding error for '\(locationName)': \(error.localizedDescription)")
                 }
                 
                 // Fallback to UVA center
@@ -527,7 +543,7 @@ final class MapViewController: UIViewController {
             }
             
             guard let coord = placemarks?.first?.location?.coordinate else {
-                print("⚠️ Map: No coordinates found for '\(locationName)' - using UVA default")
+                print("Map: No coordinates found for '\(locationName)' - using UVA default")
                 let fallback = CLLocationCoordinate2D(latitude: 38.0336, longitude: -78.5080)
                 self.geocodeCache[locationName] = fallback
                 
@@ -539,7 +555,7 @@ final class MapViewController: UIViewController {
                 return
             }
 
-            print("✅ Map: Geocoded '\(locationName)' to (\(coord.latitude), \(coord.longitude))")
+            print("Map: Geocoded '\(locationName)' to (\(coord.latitude), \(coord.longitude))")
             self.geocodeCache[locationName] = coord
 
             if centerOnly {
@@ -848,7 +864,7 @@ extension MapViewController: GMSMapViewDelegate {
         
         db.collection("claimRequests").addDocument(data: claimData) { [weak self] error in
             if let error = error {
-                print("❌ Error submitting claim: \(error.localizedDescription)")
+                print("Error submitting claim: \(error.localizedDescription)")
                 self?.showAlert(title: "Error", message: "Failed to submit claim. Please try again.")
                 return
             }
@@ -858,10 +874,10 @@ extension MapViewController: GMSMapViewDelegate {
                 "claimStatus": ClaimStatus.pending.rawValue
             ]) { error in
                 if let error = error {
-                    print("❌ Error updating item status: \(error.localizedDescription)")
+                    print("Error updating item status: \(error.localizedDescription)")
                 }
                 
-                print("✅ Claim submitted successfully")
+                print("Claim submitted successfully")
                 self?.showAlert(title: "Success", message: "Your claim has been submitted!")
                 self?.closeInfoWindow()
                 
@@ -899,6 +915,18 @@ extension MapViewController: GMSMapViewDelegate {
 
 // MARK: - UISearchBarDelegate
 extension MapViewController: UISearchBarDelegate {
+    func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
+        searchBar.showsCancelButton = true
+    }
+    
+    func searchBarTextDidEndEditing(_ searchBar: UISearchBar) {
+        searchBar.showsCancelButton = false
+    }
+    
+    func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
+        searchBar.resignFirstResponder()
+    }
+    
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         // Close any open preview when searching
         closeInfoWindow()
@@ -924,7 +952,7 @@ extension MapViewController: UISearchBarDelegate {
 // MARK: - PostItemViewControllerDelegate
 extension MapViewController: PostItemViewControllerDelegate {
     func postItemViewController(_ vc: PostItemViewController, didPostItem item: LostItem) {
-        print("📝 Map: Delegate received new item '\(item.title)'")
+        print("Map: Delegate received new item '\(item.title)'")
         // The item is already added to LostItemsManager in PostItemViewController
         // The notification will trigger loadItems() which will plot it
         // No need to manually geocode here to avoid duplicate pins
@@ -942,7 +970,7 @@ extension MapViewController: CLLocationManagerDelegate {
     }
     
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        print("❌ Location error: \(error.localizedDescription)")
+        print("Location error: \(error.localizedDescription)")
     }
     
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -950,7 +978,7 @@ extension MapViewController: CLLocationManagerDelegate {
         case .authorizedWhenInUse, .authorizedAlways:
             userLocationManager.startUpdatingLocation()
         case .denied, .restricted:
-            print("⚠️ Location access denied")
+            print("Location access denied")
         case .notDetermined:
             userLocationManager.requestWhenInUseAuthorization()
         @unknown default:

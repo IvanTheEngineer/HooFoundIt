@@ -100,7 +100,7 @@ class LostItemsManager {
     }
     
     func startListening() {
-        print("👂 Starting Firestore listener for lost items...")
+        print("Starting Firestore listener for lost items...")
         
         listener = db.collection("lostItems")
             .order(by: "timestamp", descending: true)
@@ -108,16 +108,16 @@ class LostItemsManager {
                 guard let self = self else { return }
                 
                 if let error = error {
-                    print("❌ Error fetching items: \(error.localizedDescription)")
+                    print("Error fetching items: \(error.localizedDescription)")
                     return
                 }
                 
                 guard let documents = snapshot?.documents else {
-                    print("⚠️ No documents found")
+                    print("No documents found")
                     return
                 }
                 
-                print("📦 Fetched \(documents.count) items from Firestore")
+                print("Fetched \(documents.count) items from Firestore")
                 
                 self.fetchedItems = documents.compactMap { doc -> LostItem? in
                     let data = doc.data()
@@ -126,7 +126,7 @@ class LostItemsManager {
                           let description = data["description"] as? String,
                           let storedAtLocation = data["storedAtLocation"] as? String,
                           let date = data["date"] as? String else {
-                        print("⚠️ Skipping document \(doc.documentID) - missing required fields")
+                        print("Skipping document \(doc.documentID) - missing required fields")
                         return nil
                     }
                     
@@ -161,7 +161,7 @@ class LostItemsManager {
                     )
                 }
                 
-                print("✅ Parsed \(self.fetchedItems.count) valid items")
+                print("Parsed \(self.fetchedItems.count) valid items")
                 
                 // Notify listeners that data has updated
                 NotificationCenter.default.post(name: .lostItemsDidUpdate, object: nil)
@@ -171,7 +171,7 @@ class LostItemsManager {
     func addItem(_ item: LostItem) {
         // This is called when an item is posted
         // We don't need to manually add it since the Firestore listener will pick it up
-        print("➕ Item posted, Firestore listener will update automatically")
+        print("Item posted, Firestore listener will update automatically")
     }
 }
 
