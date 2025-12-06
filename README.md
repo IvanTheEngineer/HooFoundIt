@@ -81,6 +81,7 @@ To see the verified badge behavior, sign in with a @virginia.edu email. Non-@vir
 ## Admin Accounts
 
 Please see [ADMIN_MANAGEMENT.md](ADMIN_MANAGEMENT.md) to see how to configure an admin account on our app.
+You will also need to access our project on Firebase to add an admin account. We have gone ahead and added the emails mentioned in the technical report assignment description to the project as editors. Please reach out if there are issues or if another email address is needed. Firebase Project: https://console.firebase.google.com/u/0/project/hoofoundit/overview 
 
 
 ## Sources Used:
