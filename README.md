@@ -74,7 +74,14 @@ To see the verified badge behavior, sign in with a @virginia.edu email. Non-@vir
 10. **Log Out**
     - Open Profile or Settings and tap **Log Out** to end your session.
 
+## Admin Accounts
+
+Please see 'ADMIN_MANAGEMENT.md' to see how to configure an admin account on our app.
+
+
 ## Sources Used:
 - Apple Developer Documentation
-- OpenAI ChatGPT
+- OpenAI ChatGPT (mainly for help with UI styling and debugging)
 - Google Maps API Documentation
+- Gemini API Documentation
+- Stack Overflow

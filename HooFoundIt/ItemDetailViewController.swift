@@ -430,11 +430,12 @@ final class ItemDetailViewController: UIViewController {
         db.collection("claimRequests")
             .whereField("itemID", isEqualTo: itemID)
             .whereField("claimerEmail", isEqualTo: userEmail)
+            .whereField("status", isEqualTo: "pending")
             .getDocuments { [weak self] snapshot, error in
                 guard let self = self else { return }
                 
                 if let documents = snapshot?.documents, !documents.isEmpty {
-                    // User has already submitted a claim
+                    // User has a pending claim
                     DispatchQueue.main.async {
                         self.claimButton.setTitle("Claim Requested", for: .normal)
                         self.claimButton.backgroundColor = .systemGray
@@ -456,10 +457,11 @@ final class ItemDetailViewController: UIViewController {
         claimButton.isEnabled = false
         claimButton.setTitle("Submitting...", for: .normal)
         
-        // First check if user has already submitted a claim
+        // First check if user has already submitted a pending claim
         db.collection("claimRequests")
             .whereField("itemID", isEqualTo: itemID)
             .whereField("claimerEmail", isEqualTo: currentUserEmail)
+            .whereField("status", isEqualTo: "pending")
             .getDocuments { [weak self] snapshot, error in
                 guard let self = self else { return }
                 
@@ -474,17 +476,17 @@ final class ItemDetailViewController: UIViewController {
                 }
                 
                 if let documents = snapshot?.documents, !documents.isEmpty {
-                    // User already has a claim
+                    // User already has a pending claim
                     DispatchQueue.main.async {
                         self.claimButton.setTitle("Claim Requested", for: .normal)
                         self.claimButton.backgroundColor = .systemGray
                         self.claimButton.isEnabled = false
-                        self.showAlert(title: "Already Claimed", message: "You have already submitted a claim for this item.")
+                        self.showAlert(title: "Already Claimed", message: "You already have a pending claim for this item.")
                     }
                     return
                 }
                 
-                // No existing claim, proceed with submission
+                // No pending claim, proceed with submission
                 self.createClaim(itemID: itemID, currentUserEmail: currentUserEmail, posterEmail: posterEmail)
             }
     }
