@@ -13,7 +13,7 @@ We currently don't have our app hosted on TestFlight. To build our app, on a Mac
 We can also download this app on to an iPhone manually
 
 Below is a demo video of our app:
-[Insert Demo Video]
+[App_Demo.mp4](App_Demo.mp4)
 
 ## Installation Instructions:
 1. Clone this repository
@@ -76,7 +76,7 @@ To see the verified badge behavior, sign in with a @virginia.edu email. Non-@vir
 
 ## Admin Accounts
 
-Please see 'ADMIN_MANAGEMENT.md' to see how to configure an admin account on our app.
+Please see [ADMIN_MANAGEMENT.md](ADMIN_MANAGEMENT.md) to see how to configure an admin account on our app.
 
 
 ## Sources Used:
