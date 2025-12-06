@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="HooFoundIt/Assets.xcassets/homelogo.imageset/hoofounditlogo2enhanced.png" alt="Main Image" width="30%">
+</p>
+
 # HooFoundIt
 
 HooFoundIt is a centralized lost and found app for UVA students. It lets users post lost or found items with photos and locations, browse a campus map and list view, search and filter posts, and submit or manage claims so items can get back to their owners more reliably. The app focuses on making the current fragmented and confusing lost-and-found process at UVA simpler, clearer, and easier to use for students.
